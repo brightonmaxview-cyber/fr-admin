@@ -1,0 +1,487 @@
+// FEEL RACING admin (https://brightonmaxview-cyber.github.io/fr-admin/)
+// Data: Firebase project admin-feelracing. Who may read / write what is decided by the Firestore
+// rules (tools/firestore.rules) - this page only shows it. Every text from customers is escaped.
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { getFirestore, collection, collectionGroup, onSnapshot, doc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, writeBatch,
+         query, orderBy, limitToLast, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+const ADMIN_UID = '8PzbLQyABLM3t3PTbPBiadzQajC3';
+const app = initializeApp({apiKey: 'AIzaSyBeKr6IK9geMM11IB9GLbQ-r_D_KMdLhnA', authDomain: 'admin-feelracing.firebaseapp.com', projectId: 'admin-feelracing',
+  storageBucket: 'admin-feelracing.firebasestorage.app', messagingSenderId: '1002926383533', appId: '1:1002926383533:web:46b5906edac34263b0c124'});
+const auth = getAuth(app); auth.languageCode = 'th';
+const db = getFirestore(app);
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const say = (id, t, c) => { const e = $(id); e.textContent = t; e.className = 'msg ' + (c || ''); };
+const ms = t => t && t.toMillis ? t.toMillis() : (t instanceof Date ? t.getTime() : 0);
+const ERRC = e => (e && e.code) || 'error';
+
+// ---- gauge license check (same key as the gauge + the app)
+const FR_PUB = '042f34cbdb1a5d6b5a43068b7cd05433879c44dff50c49c688d4545e38dc4465064513bb1b2d2e7297a241437fc6fd0cbaae16d4078ca572836b470f474f636361';
+const hexB = h => new Uint8Array((String(h).match(/../g) || []).map(x => parseInt(x, 16)));
+const licCache = {};
+async function licCheck(lic, id) {
+ if (!lic || !/^[0-9a-f]{176}$/.test(lic)) return 0;
+ if (licCache[lic + id] !== undefined) return licCache[lic + id];
+ let r = 0;
+ try {
+  const b = hexB(lic);
+  if (String.fromCharCode(...b.slice(0, 4)) === 'FRL1') {
+   const mac = [...b.slice(8, 14)].map(x => x.toString(16).padStart(2, '0')).join('');
+   if (mac === id) {
+    const k = await crypto.subtle.importKey('raw', hexB(FR_PUB), {name: 'ECDSA', namedCurve: 'P-256'}, false, ['verify']);
+    if (await crypto.subtle.verify({name: 'ECDSA', hash: 'SHA-256'}, k, b.slice(24, 88), b.slice(0, 24))) r = new DataView(b.buffer).getUint32(16, true);
+   }
+  }
+ } catch (e) {}
+ return licCache[lic + id] = r;
+}
+
+// ================================================================ login
+const ERR = {'auth/invalid-credential': 'อีเมลหรือรหัสผ่านไม่ถูกต้อง', 'auth/too-many-requests': 'ลองผิดหลายครั้ง — รอสักครู่', 'auth/network-request-failed': 'ไม่มีอินเทอร์เน็ต', 'auth/invalid-email': 'อีเมลไม่ถูกต้อง'};
+$('#go').onclick = async () => {
+ say('#lmsg', 'กำลังเข้าสู่ระบบ...');
+ try { await signInWithEmailAndPassword(auth, $('#em').value.trim(), $('#pw').value); $('#pw').value = ''; }
+ catch (e) { say('#lmsg', ERR[e.code] || ('ไม่สำเร็จ (' + ERRC(e) + ')'), 'err'); }
+};
+$('#pw').onkeydown = e => { if (e.key === 'Enter') $('#go').click(); };
+$('#forgot').onclick = async () => {
+ const em = $('#em').value.trim(); if (!em) { say('#lmsg', 'ใส่อีเมลก่อน', 'err'); return; }
+ try { await sendPasswordResetEmail(auth, em); say('#lmsg', 'ส่งลิงก์ตั้งรหัสใหม่ไปที่อีเมลแล้ว', 'ok'); } catch (e) { say('#lmsg', ERR[e.code] || ERRC(e), 'err'); }
+};
+$('#out').onclick = () => signOut(auth);
+
+let unsub = [];
+onAuthStateChanged(auth, u => {
+ unsub.forEach(f => f()); unsub = []; chatClose();
+ const ok = u && u.uid === ADMIN_UID;
+ if (u && !ok) { say('#lmsg', 'บัญชีนี้ไม่ใช่แอดมิน', 'err'); signOut(auth); return; }
+ $('#login').classList.toggle('hide', !!ok);
+ $('#nav').classList.toggle('hide', !ok); $('#who').classList.toggle('hide', !ok);
+ $$('section').forEach(s => s.classList.add('hide'));
+ if (!ok) return;
+ $('#whoEm').textContent = u.email;
+ tab(location.hash.slice(1) || 'dash');
+ const live = (ref, fn, err) => unsub.push(onSnapshot(ref, fn, err || (e => console.warn(e))));
+ live(collection(db, 'users'), s => { users = s.docs.map(d => ({uid: d.id, ...d.data()})); draw(); }, listErr);
+ live(collectionGroup(db, 'gauges'), s => { gauges = s.docs.map(d => ({chip: d.id, uid: d.ref.parent.parent.id, ...d.data()})); draw(); }, listErr);
+ live(collectionGroup(db, 'licenses'), s => { lics = {}; s.docs.forEach(d => lics[d.id] = {uid: d.ref.parent.parent.id, ...d.data()}); draw(); });
+ live(doc(db, 'settings', 'features'), s => { const n = s.exists() ? (s.data().names || []) : []; featNames = [...Array(8)].map((_, i) => n[i] || ''); namesShow(); draw(); });
+ live(doc(db, 'settings', 'contact'), s => { if (!ctDirty) { ctItems = s.exists() && Array.isArray(s.data().items) ? s.data().items.map(x => ({...x})) : []; ctRows(); } });
+ live(collection(db, 'releases'), s => { rels = s.docs.map(d => ({id: d.id, ...d.data()})); relDraw(); dash(); });
+ live(collection(db, 'news'), s => { news = s.docs.map(d => ({id: d.id, ...d.data()})); newsList(); dash(); });
+ live(collection(db, 'chats'), s => { chats = s.docs.map(d => ({uid: d.id, ...d.data()})); threads(); dash(); chatMarkRead(); });
+ fileList();
+});
+function listErr(e) {
+ $('#list').innerHTML = '<div class="empty err">อ่านข้อมูลไม่ได้ (' + esc(ERRC(e)) + ')<br><span class="dim">วางกฎความปลอดภัย (tools/firestore.rules) ใน Firebase แล้วหรือยัง?</span></div>';
+}
+
+// ================================================================ tabs
+function tab(t) {
+ if (!$('#t-' + t)) t = 'dash';
+ $$('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+ $$('section').forEach(s => s.classList.toggle('hide', s.id !== 't-' + t));
+ history.replaceState(null, '', '#' + t);
+ if (t === 'chat') chatMarkRead();
+}
+$('#nav').onclick = e => { const b = e.target.closest('button'); if (b) tab(b.dataset.t); };
+document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) tab(g.dataset.go); });
+
+// ================================================================ customers
+let users = [], gauges = [], filter = 'all', lics = {}, featNames = ['', '', '', '', '', '', '', ''];
+const ONLINE_MS = 3 * 60 * 1000;
+const isOn = u => Date.now() - ms(u.lastSeen) < ONLINE_MS;
+function ago(t) {
+ const m = ms(t); if (!m) return '-';
+ const s = (Date.now() - m) / 1000;
+ if (s < 90) return 'เมื่อสักครู่';
+ if (s < 3600) return Math.round(s / 60) + ' นาทีที่แล้ว';
+ if (s < 86400) return Math.round(s / 3600) + ' ชม.ที่แล้ว';
+ if (s < 86400 * 30) return Math.round(s / 86400) + ' วันที่แล้ว';
+ return new Date(m).toLocaleDateString('th-TH');
+}
+const chipFmt = c => String(c || '').toUpperCase().replace(/^(.{4})(.{4})(.{4})$/, '$1-$2-$3');
+const userOf = uid => users.find(u => u.uid === uid) || {};
+const emailOf = uid => userOf(uid).email || (chats.find(c => c.uid === uid) || {}).email || uid;
+const nameOf = uid => { const u = userOf(uid); return u.name ? u.name + ' · ' + (u.email || '') : emailOf(uid); };
+const flagsOf = lic => lic && lic.length >= 12 ? parseInt(lic.substr(10, 2), 16) || 0 : 0;
+const featText = f => { const a = []; for (let i = 0; i < 8; i++) if (f & (1 << i)) a.push(featNames[i] || ('ฟีเจอร์ ' + (i + 1))); return a.join(', '); };
+const telOf = p => String(p || '').replace(/[^\d+]/g, '');
+$('#flt').onclick = e => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.f; $('#flt').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); draw(); };
+$('#q').oninput = () => draw();
+
+let drawing = 0;
+async function draw() {
+ const my = ++drawing;
+ const byUser = {};
+ for (const g of gauges) (byUser[g.uid] = byUser[g.uid] || []).push(g);
+ for (const g of gauges) g.ok = await licCheck(g.lic, g.chip);
+ if (my !== drawing) return;
+ $('#sAll').textContent = users.length;
+ $('#sOn').textContent = users.filter(isOn).length;
+ $('#sG').textContent = new Set(gauges.map(g => g.chip)).size;
+ $('#sNew').textContent = users.filter(u => Date.now() - ms(u.createdAt) < 7 * 86400000).length;
+ const q = $('#q').value.trim().toLowerCase().replace(/-/g, '');
+ let list = users.slice().sort((a, b) => ms(b.lastSeen) - ms(a.lastSeen));
+ if (filter === 'on') list = list.filter(isOn);
+ if (filter === 'ng') list = list.filter(u => !(byUser[u.uid] || []).length);
+ if (filter === 'feat') list = list.filter(u => (byUser[u.uid] || []).some(g => flagsOf((lics[g.chip] || g).lic)));
+ if (q) list = list.filter(u => (u.email || '').toLowerCase().includes(q) || (u.name || '').toLowerCase().includes(q) || telOf(u.phone).includes(q.replace(/[^\d+]/g, '') || '#') ||
+   (byUser[u.uid] || []).some(g => g.chip.includes(q) || String(g.serial) === q.replace('#', '')));
+ pickUsers(); pickGauges(); relDraw(); chNewList(); dash();
+ if (!list.length) { $('#list').innerHTML = '<div class="empty">' + (users.length ? 'ไม่พบลูกค้าที่ตรงกับที่ค้นหา' : 'ยังไม่มีลูกค้าสมัคร — ลูกค้าสมัครได้ในแอปตอนเปิดครั้งแรก') + '</div>'; return; }
+ $('#list').innerHTML = list.map(u => {
+  const gs = byUser[u.uid] || [];
+  const ga = gs.length ? gs.map(g => { const L = lics[g.chip], fl = flagsOf(g.lic), pend = L && L.lic !== g.lic;
+   return `<span class="g${g.ok ? '' : ' bad'}">${g.ok ? '✓' : '⚠'} <b>#${g.ok || '-'}</b> · ${esc(chipFmt(g.chip))} · FW ${esc(g.fw || '-')}${g.ok ? '' : ' · ไม่ใช่เกจแท้'}${fl ? ' · ⭐ ' + esc(featText(fl)) : ''}${pend ? ' · <span class="warn">ฟีเจอร์รอติดตั้ง</span>' : ''}${g.ok ? `<button class="b s" data-feat="${esc(g.uid)}|${esc(g.chip)}">ฟีเจอร์</button>` : ''}</span>`; }).join('')
+                       : '<span class="dim">ยังไม่ได้ผูกเกจ</span>';
+  const tel = telOf(u.phone);
+  return `<div class="cu"><div class="top"><span class="dot${isOn(u) ? ' on' : ''}"></span><span class="em">${u.name ? esc(u.name) + ' <span class="dim">' + esc(u.email || '') + '</span>' : esc(u.email || u.uid)}</span>
+   ${u.app === 'installed' ? '<span class="tag">ติดตั้งแอปแล้ว</span>' : u.app ? '<span class="tag">เปิดในเบราว์เซอร์</span>' : ''}
+   ${tel ? `<a href="tel:${esc(tel)}">📞 ${esc(u.phone)}</a>` : ''}
+   <span class="ls">${isOn(u) ? '<span class="ok">ออนไลน์</span>' : 'ล่าสุด ' + ago(u.lastSeen)} · สมัคร ${ago(u.createdAt)}</span></div>
+   <div class="ga">${ga}</div>
+   <div class="act"><button class="b s" data-chat="${esc(u.uid)}">💬 แชท</button><button class="b s o" data-del="${esc(u.uid)}">ลบข้อมูลลูกค้า</button></div></div>`;
+ }).join('');
+}
+setInterval(() => { if (users.length) draw(); }, 30000);
+$('#list').onclick = e => {
+ const f = e.target.closest('[data-feat]'), c = e.target.closest('[data-chat]'), d = e.target.closest('[data-del]');
+ if (f) { const [uid, chip] = f.dataset.feat.split('|'); openFeat(uid, chip); }
+ if (c) { tab('chat'); chatOpen(c.dataset.chat); }
+ if (d) delCustomer(d.dataset.del);
+};
+// removes everything this page knows about the customer (profile, gauges, feature unlocks, chat).
+// The login itself stays (Firebase console > Authentication); signing in again makes a new empty profile.
+async function delCustomer(uid) {
+ const em = emailOf(uid);
+ if (!confirm('ลบข้อมูลลูกค้า ' + em + ' ?\n\nลบ: ข้อมูลลูกค้า เกจที่ผูก ฟีเจอร์ และแชททั้งหมด (กู้คืนไม่ได้)\nบัญชีล็อกอินยังอยู่ — ถ้าจะลบถาวรให้ลบที่ Firebase › Authentication ด้วย')) return;
+ if (prompt('พิมพ์คำว่า ลบ เพื่อยืนยัน') !== 'ลบ') return;
+ try {
+  const refs = [];
+  for (const p of [['users', uid, 'gauges'], ['users', uid, 'licenses'], ['chats', uid, 'messages']])
+   (await getDocs(collection(db, ...p))).forEach(d => refs.push(d.ref));
+  refs.push(doc(db, 'chats', uid), doc(db, 'users', uid));
+  for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
+  if (chatUid === uid) chatClose();
+  alert('ลบข้อมูลของ ' + em + ' แล้ว');
+ } catch (e) { alert('ลบไม่สำเร็จ (' + ERRC(e) + ')'); }
+}
+
+// ================================================================ dashboard
+let news = [], chats = [];
+const unread = c => c.lastFrom === 'user' && ms(c.lastAt) > ms(c.adminReadAt);
+function dash() {
+ const on = users.filter(isOn), un = chats.filter(unread);
+ $('#dAll').textContent = users.length; $('#dOn').textContent = on.length; $('#dUn').textContent = un.length;
+ $('#dG').textContent = new Set(gauges.filter(g => g.ok).map(g => g.chip)).size;
+ $('#dNew').textContent = users.filter(u => Date.now() - ms(u.createdAt) < 7 * 86400000).length;
+ $('#dNews').textContent = news.filter(n => n.active).length;
+ $('#chatBd').textContent = un.length; $('#chatBd').classList.toggle('hide', !un.length);
+ document.title = (un.length ? '(' + un.length + ') ' : '') + 'FEEL RACING Admin';
+ const recent = chats.slice().sort((a, b) => ms(b.lastAt) - ms(a.lastAt)).slice(0, 6);
+ $('#dChats').innerHTML = recent.length ? recent.map(c => `<div class="li" data-chat="${esc(c.uid)}"><span class="dot${unread(c) ? ' on' : ''}"></span><div class="w"><b>${esc(nameOf(c.uid))}</b> <span class="dim">${c.lastFrom === 'admin' ? 'ร้าน: ' : ''}${esc(c.lastText || '')}</span></div><span class="dim">${ago(c.lastAt)}</span></div>`).join('') : '<div class="empty">ยังไม่มีแชท</div>';
+ $('#dOnL').innerHTML = on.length ? on.map(u => `<div class="li"><span class="dot on"></span><div class="w">${esc(nameOf(u.uid))}</div><span class="dim">${u.app === 'installed' ? 'แอป' : 'เบราว์เซอร์'}</span></div>`).join('') : '<div class="empty">ไม่มีใครออนไลน์ตอนนี้</div>';
+ const fw = {}; gauges.forEach(g => { const k = g.fw || '?'; fw[k] = (fw[k] || 0) + 1; });
+ const ks = Object.keys(fw).sort((a, b) => b.localeCompare(a, undefined, {numeric: true})), mx = Math.max(1, ...Object.values(fw));
+ $('#dFw').innerHTML = ks.length ? ks.map(k => `<div><span>FW ${esc(k)}</span><i style="width:${Math.max(4, fw[k] / mx * 100)}%"></i><em>${fw[k]}</em></div>`).join('') : '<div class="empty" style="display:block">ยังไม่มีเกจ</div>';
+ const last = rels.filter(r => r.active !== false && r.kind === 'all').sort((a, b) => ms(b.createdAt) - ms(a.createdAt))[0];
+ $('#dLatest').textContent = last ? 'ล่าสุดที่ปล่อย: FW ' + last.ver : '';
+ const nu = users.slice().sort((a, b) => ms(b.createdAt) - ms(a.createdAt)).slice(0, 6);
+ $('#dNewL').innerHTML = nu.length ? nu.map(u => `<div class="li"><div class="w">${esc(nameOf(u.uid))}</div><span class="dim">${ago(u.createdAt)}</span></div>`).join('') : '<div class="empty">ยังไม่มี</div>';
+}
+$('#dChats').onclick = e => { const l = e.target.closest('[data-chat]'); if (l) { tab('chat'); chatOpen(l.dataset.chat); } };
+
+// ================================================================ chat
+let chatUid = '', chatUnsub = null, chatMsgs = [];
+const QR = ['สวัสดีครับ ร้าน FEEL RACING ยินดีให้บริการครับ', 'รับทราบครับ เดี๋ยวตรวจสอบให้นะครับ', 'ส่งอัปเดตให้แล้วครับ ต่อสาย USB กับคอม แล้วกด อัปเดตเกจ ในแอปได้เลย', 'เปิดฟีเจอร์ให้แล้วครับ ต่อ Wi-Fi เกจแล้วเปิดแอป ฟีเจอร์จะติดตั้งเอง'];
+$('#qr').innerHTML = QR.map((t, i) => `<button class="b s" data-q="${i}">${esc(t.length > 28 ? t.slice(0, 26) + '…' : t)}</button>`).join('');
+$('#qr').onclick = e => { const b = e.target.closest('[data-q]'); if (b) { $('#chTx').value = QR[+b.dataset.q]; $('#chTx').focus(); } };
+function threads() {
+ const list = chats.slice().sort((a, b) => ms(b.lastAt) - ms(a.lastAt));
+ $('#thList').innerHTML = list.length ? list.map(c => `<div class="thi${c.uid === chatUid ? ' on' : ''}${unread(c) ? ' un' : ''}" data-th="${esc(c.uid)}"><span class="dot${unread(c) ? ' on' : ''}"></span>
+  <div class="w"><b>${esc(nameOf(c.uid))}</b><span>${c.lastFrom === 'admin' ? 'ร้าน: ' : ''}${esc(c.lastText || '(ยังไม่มีข้อความ)')}</span></div><span class="t">${ago(c.lastAt)}</span></div>`).join('')
+  : '<div class="empty">ยังไม่มีแชท<br><span class="dim">ลูกค้ากด 💬 ในแอปเพื่อเริ่มคุย หรือเลือกลูกค้าด้านบน</span></div>';
+}
+$('#thList').onclick = e => { const t = e.target.closest('[data-th]'); if (t) chatOpen(t.dataset.th); };
+function chNewList() {
+ const has = new Set(chats.map(c => c.uid)), cur = $('#chNew').value;
+ $('#chNew').innerHTML = '<option value="">＋ เริ่มแชทกับลูกค้า...</option>' + users.filter(u => !has.has(u.uid)).map(u => `<option value="${esc(u.uid)}">${esc(nameOf(u.uid))}</option>`).join('');
+ $('#chNew').value = cur;
+}
+$('#chNew').onchange = () => { const v = $('#chNew').value; if (v) { chatOpen(v); $('#chNew').value = ''; } };
+function chatClose() { if (chatUnsub) chatUnsub(); chatUnsub = null; chatUid = ''; chatMsgs = []; if ($('#chBox')) { $('#chBox').classList.add('hide'); $('#cv').innerHTML = ''; $('#chHead').innerHTML = '<span class="dim">เลือกห้องแชททางซ้าย</span>'; } }
+function chatOpen(uid) {
+ if (!uid) return;
+ if (chatUnsub) chatUnsub();
+ chatUid = uid; chatMsgs = []; threads();
+ const u = userOf(uid), gs = gauges.filter(g => g.uid === uid), tel = telOf(u.phone);
+ $('#chHead').innerHTML = `<span class="dot${isOn(u) ? ' on' : ''}"></span><b>${esc(u.name || emailOf(uid))}</b><span class="dim">${esc(u.email || '')}</span>${tel ? `<a href="tel:${esc(tel)}" style="color:var(--cy)">📞 ${esc(u.phone)}</a>` : ''}
+  <span class="dim" style="margin-left:auto">${gs.length ? gs.map(g => '#' + (g.ok || '-') + ' FW ' + esc(g.fw || '-')).join(' · ') : 'ยังไม่ผูกเกจ'}</span><button class="b s o" id="chDel">ลบแชท</button>`;
+ $('#chBox').classList.remove('hide'); $('#cv').innerHTML = '<div class="cday">กำลังโหลด...</div>'; say('#chMsg', '');
+ chatUnsub = onSnapshot(query(collection(db, 'chats', uid, 'messages'), orderBy('at'), limitToLast(200)), s => {
+  chatMsgs = s.docs.map(d => d.data()); chatDraw(); chatMarkRead();
+ }, e => say('#chMsg', 'โหลดแชทไม่ได้ (' + ERRC(e) + ')', 'err'));
+ if (matchMedia('(pointer:fine)').matches) $('#chTx').focus();
+}
+function chatDraw() {
+ const el = $('#cv');
+ if (!chatMsgs.length) { el.innerHTML = '<div class="cday">ยังไม่มีข้อความ — พิมพ์ทักลูกค้าได้เลย</div>'; return; }
+ let h = '', day = '';
+ for (const m of chatMsgs) {
+  const d = new Date(ms(m.at) || Date.now()), ds = d.toLocaleDateString('th-TH', {day: 'numeric', month: 'short', year: '2-digit'});
+  if (ds !== day) { day = ds; h += '<div class="cday">' + esc(ds) + '</div>'; }
+  h += `<div class="cm ${m.from === 'admin' ? 'a' : 'u'}">${esc(m.text)}<small>${d.toTimeString().slice(0, 5)}</small></div>`;
+ }
+ el.innerHTML = h; el.scrollTop = el.scrollHeight;
+}
+let readBusy = false;
+async function chatMarkRead() {
+ const c = chats.find(x => x.uid === chatUid);
+ if (!c || !unread(c) || readBusy || document.hidden || $('#t-chat').classList.contains('hide')) return;
+ readBusy = true;
+ try { await setDoc(doc(db, 'chats', chatUid), {adminReadAt: serverTimestamp()}, {merge: true}); } catch (e) {}
+ readBusy = false;
+}
+document.addEventListener('visibilitychange', chatMarkRead);
+async function chatSend() {
+ const t = $('#chTx').value.trim(); if (!t || !chatUid) return;
+ const btn = $('#chGo'); btn.disabled = true;
+ try {
+  const b = writeBatch(db);
+  b.set(doc(db, 'chats', chatUid), {email: emailOf(chatUid), lastText: t.slice(0, 120), lastAt: serverTimestamp(), lastFrom: 'admin', adminReadAt: serverTimestamp()}, {merge: true});
+  b.set(doc(collection(db, 'chats', chatUid, 'messages')), {from: 'admin', text: t.slice(0, 2000), at: serverTimestamp()});
+  await b.commit(); $('#chTx').value = ''; say('#chMsg', '');
+ } catch (e) { say('#chMsg', 'ส่งไม่สำเร็จ (' + ERRC(e) + ')', 'err'); }
+ btn.disabled = false; $('#chTx').focus();
+}
+$('#chGo').onclick = chatSend;
+$('#chTx').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); chatSend(); } };
+$('#chHead').onclick = async e => {
+ if (!e.target.closest('#chDel') || !chatUid) return;
+ if (!confirm('ลบแชททั้งหมดกับ ' + emailOf(chatUid) + ' ? (ลูกค้าจะไม่เห็นข้อความเก่าอีก)')) return;
+ const uid = chatUid;
+ try {
+  const refs = []; (await getDocs(collection(db, 'chats', uid, 'messages'))).forEach(d => refs.push(d.ref)); refs.push(doc(db, 'chats', uid));
+  for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
+  chatClose();
+ } catch (err) { say('#chMsg', 'ลบไม่สำเร็จ (' + ERRC(err) + ')', 'err'); }
+};
+
+// ================================================================ announcements (news)
+let nKind = 0, nEdit = '';
+const safeUrl = u => { try { const x = new URL(String(u || '')); return x.protocol === 'https:' ? x.href : ''; } catch (e) { return ''; } };
+function newsCard(n) {
+ const link = safeUrl(n.link);
+ return `<div class="nws k${n.kind === 1 ? 1 : n.kind === 2 ? 2 : 0}"><div class="grow"><b>${n.pinned ? '📌 ' : ''}${esc(n.title || '(หัวข้อ)')}</b>${esc(n.body || '')}${link ? '<br><a href="' + esc(link) + '" target="_blank" rel="noopener noreferrer">เปิดลิงก์ ›</a>' : ''}</div><span>✕</span></div>`;
+}
+function nPrev() { $('#nPrev').innerHTML = newsCard({title: $('#nT').value, body: $('#nB').value, kind: nKind, link: $('#nL').value, pinned: $('#nP').checked}); }
+['#nT', '#nB', '#nL'].forEach(s => $(s).oninput = nPrev); $('#nP').onchange = nPrev;
+$('#nK').onclick = e => { const b = e.target.closest('button'); if (!b) return; nKind = +b.dataset.k; $('#nK').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); nPrev(); };
+function nForm(n) {
+ nEdit = n ? n.id : ''; nKind = n ? (+n.kind || 0) : 0;
+ $('#nT').value = n ? n.title || '' : ''; $('#nB').value = n ? n.body || '' : ''; $('#nL').value = n ? n.link || '' : ''; $('#nP').checked = !!(n && n.pinned);
+ $('#nK').querySelectorAll('button').forEach(x => x.classList.toggle('on', +x.dataset.k === nKind));
+ $('#nHead').textContent = n ? 'แก้ไขประกาศ' : 'เขียนประกาศใหม่'; $('#nGo').textContent = n ? '💾 บันทึกการแก้ไข' : '📢 ประกาศเลย';
+ $('#nCancel').classList.toggle('hide', !n); nPrev();
+}
+$('#nCancel').onclick = () => { nForm(null); say('#nMsg', ''); };
+$('#nGo').onclick = async () => {
+ const title = $('#nT').value.trim(), body = $('#nB').value.trim(), raw = $('#nL').value.trim(), link = raw ? safeUrl(raw) : '';
+ if (!title) { say('#nMsg', 'ใส่หัวข้อ', 'err'); return; }
+ if (raw && !link) { say('#nMsg', 'ลิงก์ต้องขึ้นต้นด้วย https://', 'err'); return; }
+ const d = {title: title.slice(0, 80), body: body.slice(0, 1000), kind: nKind, link, pinned: $('#nP').checked, updatedAt: serverTimestamp()};
+ try {
+  if (nEdit) { await updateDoc(doc(db, 'news', nEdit), d); say('#nMsg', 'บันทึกแล้ว ✓ ลูกค้าเห็นฉบับใหม่ตอนเปิดแอป', 'ok'); }
+  else { await addDoc(collection(db, 'news'), {...d, active: true, createdAt: serverTimestamp()}); say('#nMsg', 'ประกาศแล้ว ✓ ลูกค้าเห็นตอนเปิดแอป (ต้องมีเน็ต)', 'ok'); }
+  nForm(null);
+ } catch (e) { say('#nMsg', 'ไม่สำเร็จ (' + ERRC(e) + ')', 'err'); }
+};
+function newsList() {
+ const l = news.slice().sort((a, b) => (!!b.pinned - !!a.pinned) || (ms(b.updatedAt || b.createdAt) - ms(a.updatedAt || a.createdAt)));
+ const K = ['📰', '🎁', '⚠'];
+ $('#nList').innerHTML = l.length ? l.map(n => `<div class="it${n.active ? '' : ' off'}"><div class="w"><b>${K[+n.kind || 0] || ''} ${n.pinned ? '📌 ' : ''}${esc(n.title)}${n.active ? '' : ' <span class="warn">(ซ่อนอยู่)</span>'}</b><div>${esc(n.body || '')}</div>
+  <span class="dim">${ago(n.updatedAt || n.createdAt)}${safeUrl(n.link) ? ' · มีลิงก์' : ''}</span></div>
+  <button class="b s" data-ne="${esc(n.id)}">แก้ไข</button><button class="b s" data-na="${esc(n.id)}">${n.active ? 'ซ่อน' : 'แสดง'}</button>
+  <button class="b s" data-np="${esc(n.id)}">${n.pinned ? 'เลิกปักหมุด' : 'ปักหมุด'}</button><button class="b s o" data-nd="${esc(n.id)}">ลบ</button></div>`).join('') : '<div class="empty">ยังไม่มีประกาศ</div>';
+}
+$('#nList').onclick = async e => {
+ const b = e.target.closest('button'); if (!b) return;
+ const id = b.dataset.ne || b.dataset.na || b.dataset.np || b.dataset.nd, n = news.find(x => x.id === id); if (!n) return;
+ try {
+  if (b.dataset.ne) { nForm(n); $('#nT').focus(); scrollTo({top: 0, behavior: 'smooth'}); }
+  if (b.dataset.na) await updateDoc(doc(db, 'news', id), {active: !n.active, updatedAt: serverTimestamp()});
+  if (b.dataset.np) await updateDoc(doc(db, 'news', id), {pinned: !n.pinned});
+  if (b.dataset.nd && confirm('ลบประกาศ "' + n.title + '" ?')) { await deleteDoc(doc(db, 'news', id)); if (nEdit === id) nForm(null); }
+ } catch (err) { alert('ไม่สำเร็จ ' + ERRC(err)); }
+};
+nForm(null);
+
+// ================================================================ contact channels (settings/contact)
+const CT_T = {line: ['💚', 'LINE', 'LINE ID เช่น @feelracing หรือลิงก์ https://line.me/...'], facebook: ['📘', 'Facebook', 'ชื่อเพจ หรือลิงก์ https://facebook.com/...'],
+ messenger: ['💬', 'Messenger', 'ชื่อเพจ (m.me/ชื่อ) หรือลิงก์'], phone: ['📞', 'โทร', '08x-xxx-xxxx'], instagram: ['📷', 'Instagram', '@ชื่อ หรือลิงก์'],
+ tiktok: ['🎵', 'TikTok', '@ชื่อ หรือลิงก์'], youtube: ['▶️', 'YouTube', 'ลิงก์ https://youtube.com/...'], website: ['🌐', 'เว็บไซต์', 'https://...'],
+ email: ['✉️', 'อีเมล', 'shop@email.com'], map: ['📍', 'แผนที่ร้าน', 'ลิงก์ Google Maps https://maps.app.goo.gl/...'], text: ['ℹ️', 'ข้อมูล', 'เช่น เปิด 10:00–19:00 ทุกวัน (ไม่ใช่ลิงก์)']};
+const emOk = s => /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(s);
+// same rule as the app (web/app.html ctHref): only https / tel / mailto links, built from the type
+function ctHref(c) {
+ const v = String(c.value || '').trim(), id = /^@?[\w.\-]{1,60}$/.test(v); if (!v) return '';
+ switch (c.type) {
+  case 'phone': { const d = v.replace(/[^\d+]/g, ''); return d.length >= 3 ? 'tel:' + d : ''; }
+  case 'email': return emOk(v) ? 'mailto:' + v : '';
+  case 'line': return safeUrl(v) || (id ? (v[0] === '@' ? 'https://line.me/R/ti/p/' + encodeURIComponent(v) : 'https://line.me/ti/p/~' + encodeURIComponent(v)) : '');
+  case 'facebook': return safeUrl(v) || (id ? 'https://www.facebook.com/' + encodeURIComponent(v.replace(/^@/, '')) : '');
+  case 'messenger': return safeUrl(v) || (id ? 'https://m.me/' + encodeURIComponent(v.replace(/^@/, '')) : '');
+  case 'instagram': return safeUrl(v) || (id ? 'https://www.instagram.com/' + encodeURIComponent(v.replace(/^@/, '')) : '');
+  case 'tiktok': return safeUrl(v) || (id ? 'https://www.tiktok.com/@' + encodeURIComponent(v.replace(/^@/, '')) : '');
+  case 'text': return '';
+  default: return safeUrl(v);
+ }
+}
+let ctItems = [], ctDirty = false;
+function ctRows() {
+ $('#ctRows').innerHTML = ctItems.length ? ctItems.map((c, i) => `<div class="ctr" data-i="${i}">
+  <select data-k="type">${Object.keys(CT_T).map(k => `<option value="${k}"${c.type === k ? ' selected' : ''}>${CT_T[k][0]} ${CT_T[k][1]}</option>`).join('')}</select>
+  <input data-k="label" maxlength="40" value="${esc(c.label || '')}" placeholder="ชื่อที่แสดง (ไม่บังคับ)">
+  <input data-k="value" maxlength="300" value="${esc(c.value || '')}" placeholder="${esc((CT_T[c.type] || CT_T.text)[2])}">
+  <div class="bt"><button class="b s" data-m="-1" title="เลื่อนขึ้น">↑</button><button class="b s" data-m="1" title="เลื่อนลง">↓</button><button class="b s o" data-x title="ลบ">✕</button></div></div>`).join('')
+  : '<div class="dim" style="margin-bottom:6px">ยังไม่มีช่องทางติดต่อ — กด ＋ เพิ่มช่องทาง</div>';
+ ctPrev();
+}
+function ctPrev() {
+ $('#ctPrev').innerHTML = ctItems.filter(c => String(c.value || '').trim()).map(c => {
+  const t = CT_T[c.type] || CT_T.text, h = ctHref(c), bad = !h && c.type !== 'text', inner = `<em>${t[0]}</em><span><b>${esc(c.label || t[1])}</b>${bad ? '<span class="err">⚠ ลิงก์ไม่ถูกต้อง</span>' : esc(c.value)}</span>`;
+  return h ? `<a href="${esc(h)}"${/^https:/.test(h) ? ' target="_blank" rel="noopener noreferrer"' : ''}>${inner}</a>` : `<div>${inner}</div>`;
+ }).join('') || '<div class="dim" style="border:0;background:none">ยังไม่มี</div>';
+}
+$('#ctRows').addEventListener('input', e => { const r = e.target.closest('.ctr'), k = e.target.dataset.k; if (!r || !k) return; ctItems[+r.dataset.i][k] = e.target.value; ctDirty = true; if (k === 'type') ctRows(); else ctPrev(); });
+$('#ctRows').addEventListener('click', e => {
+ const r = e.target.closest('.ctr'), b = e.target.closest('button'); if (!r || !b) return; const i = +r.dataset.i;
+ if (b.dataset.x !== undefined) ctItems.splice(i, 1);
+ else if (b.dataset.m) { const j = i + +b.dataset.m; if (j < 0 || j >= ctItems.length) return; [ctItems[i], ctItems[j]] = [ctItems[j], ctItems[i]]; }
+ ctDirty = true; ctRows();
+});
+$('#ctAdd').onclick = () => { if (ctItems.length >= 20) return; ctItems.push({type: ctItems.length ? 'phone' : 'line', label: '', value: ''}); ctDirty = true; ctRows(); $$('#ctRows .ctr:last-child input')[1].focus(); };
+$('#ctSave').onclick = async () => {
+ const items = ctItems.map(c => ({type: CT_T[c.type] ? c.type : 'text', label: String(c.label || '').trim().slice(0, 40), value: String(c.value || '').trim().slice(0, 300)})).filter(c => c.value);
+ const bad = items.find(c => c.type !== 'text' && !ctHref(c));
+ if (bad) { say('#ctMsg', '“' + (bad.label || CT_T[bad.type][1]) + '” ลิงก์ไม่ถูกต้อง — ' + CT_T[bad.type][2], 'err'); return; }
+ try { await setDoc(doc(db, 'settings', 'contact'), {items, updatedAt: serverTimestamp()}); ctDirty = false; ctItems = items.map(x => ({...x})); ctRows(); say('#ctMsg', 'บันทึกแล้ว ✓ ลูกค้าเห็นตอนเปิดแอปครั้งถัดไป', 'ok'); }
+ catch (e) { say('#ctMsg', 'บันทึกไม่ได้ (' + ERRC(e) + ')', 'err'); }
+};
+
+// ================================================================ feature names (settings/features)
+function namesShow() {
+ if ($('#fNames').contains(document.activeElement)) return;
+ $('#fNames').innerHTML = featNames.map((n, i) => `<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><b style="width:22px">${i + 1}</b><input data-n="${i}" maxlength="40" value="${esc(n)}" placeholder="ยังไม่ใช้"></div>`).join('');
+}
+$('#fSave').onclick = async () => {
+ const names = [...$('#fNames').querySelectorAll('input')].map(i => i.value.trim().slice(0, 40));
+ try { await setDoc(doc(db, 'settings', 'features'), {names}); say('#fMsg', 'บันทึกแล้ว ✓', 'ok'); } catch (e) { say('#fMsg', 'บันทึกไม่ได้ (' + ERRC(e) + ')', 'err'); }
+};
+
+// ================================================================ feature unlock = a new license for that gauge, signed here with the key file (never uploaded)
+let signKey = null, featFor = null;
+const b64u = a => btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+function openFeat(uid, chip) {
+ const g = gauges.find(x => x.uid === uid && x.chip === chip); if (!g) return;
+ const L = lics[chip], cur = flagsOf(L ? L.lic : g.lic);
+ featFor = {uid, chip, g};
+ $('#mT').textContent = 'ฟีเจอร์ของเกจ #' + g.ok;
+ $('#mSub').textContent = emailOf(uid) + ' · ' + chipFmt(chip);
+ $('#mFl').innerHTML = featNames.map((n, i) => `<label><input type="checkbox" data-b="${i}" ${cur & (1 << i) ? 'checked' : ''}><span>${i + 1}. ${esc(n || '(ยังไม่ตั้งชื่อ — ตั้งที่แท็บ ตั้งค่า)')}</span></label>`).join('');
+ $('#mKey').classList.toggle('hide', !!signKey);
+ say('#mMsg', ''); $('#modal').classList.remove('hide');
+}
+$('#mX').onclick = () => $('#modal').classList.add('hide');
+$('#modal').onclick = e => { if (e.target.id === 'modal') $('#modal').classList.add('hide'); };
+$('#mKeyIn').onchange = async e => {
+ const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+ try {
+  if (f.size > 4096) throw new Error('ไม่ใช่ไฟล์กุญแจ fr_master.key');
+  const m = (await f.text()).match(/SIGN=([A-Za-z0-9+/=]+)/); if (!m) throw new Error('ไม่ใช่ไฟล์กุญแจ fr_master.key');
+  const blob = Uint8Array.from(atob(m[1]), c => c.charCodeAt(0)); if (blob.length !== 104) throw new Error('ไฟล์กุญแจไม่ถูกต้อง');
+  const x = blob.slice(8, 40), y = blob.slice(40, 72), d = blob.slice(72, 104);
+  if ('04' + [...x, ...y].map(v => v.toString(16).padStart(2, '0')).join('') !== FR_PUB) throw new Error('กุญแจนี้ไม่ตรงกับเกจ');
+  signKey = await crypto.subtle.importKey('jwk', {kty: 'EC', crv: 'P-256', x: b64u(x), y: b64u(y), d: b64u(d)}, {name: 'ECDSA', namedCurve: 'P-256'}, false, ['sign']);
+  blob.fill(0); d.fill(0);
+  $('#mKey').classList.add('hide'); say('#mMsg', 'โหลดกุญแจแล้ว ✓ (ใช้ได้จนปิดหน้านี้)', 'ok');
+ } catch (err) { say('#mMsg', err.message || 'โหลดกุญแจไม่ได้', 'err'); }
+};
+$('#mGo').onclick = async () => {
+ if (!featFor) return; if (!signKey) { say('#mMsg', 'เลือกไฟล์กุญแจก่อน', 'err'); return; }
+ const {uid, chip, g} = featFor, serial = g.ok;
+ if (!serial) { say('#mMsg', 'เกจนี้ไม่ใช่ของแท้ — เปิดฟีเจอร์ไม่ได้', 'err'); return; }
+ let flags = 0; $('#mFl').querySelectorAll('input').forEach(i => { if (i.checked) flags |= 1 << (+i.dataset.b); });
+ const l = new Uint8Array(88); l.set([70, 82, 76, 49], 0); l[4] = 1; l[5] = flags; l.set(hexB(chip), 8);
+ const dv = new DataView(l.buffer), now = new Date();
+ dv.setUint32(16, serial, true); dv.setUint32(20, now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate(), true);
+ l.set(new Uint8Array(await crypto.subtle.sign({name: 'ECDSA', hash: 'SHA-256'}, signKey, l.slice(0, 24))), 24);
+ const hex = [...l].map(v => v.toString(16).padStart(2, '0')).join('');
+ if (await licCheck(hex, chip) !== serial) { say('#mMsg', 'ตรวจลายเซ็นไม่ผ่าน — ไม่ได้ส่ง', 'err'); return; }
+ try { await setDoc(doc(db, 'users', uid, 'licenses', chip), {lic: hex, flags, serial, at: serverTimestamp()});
+  say('#mMsg', 'ส่งแล้ว ✓ ลูกค้าต่อ Wi-Fi เกจแล้วเปิดแอป ฟีเจอร์จะติดตั้งเอง', 'ok');
+ } catch (e) { say('#mMsg', 'บันทึกไม่ได้ (' + ERRC(e) + ')', 'err'); }
+};
+
+// ================================================================ releases: the files are on GitHub (fr-tune/fw-list.json), this says who gets which one
+let rels = [], files = [], kind = 'all';
+async function fileList() {
+ try { const r = await fetch('https://brightonmaxview-cyber.github.io/fr-tune/fw-list.json?x=' + Date.now()); files = r.ok ? await r.json() : []; } catch (e) { files = []; }
+ if (!Array.isArray(files)) files = [];
+ files = files.filter(f => f && /^[\w.\-]+\.frup$/.test(f.file || ''));
+ $('#uFile').innerHTML = files.length ? files.map((f, i) => `<option value="${i}">FW ${esc(f.ver)} · ${f.chip ? 'เฉพาะเกจ ' + esc(chipFmt(f.chip)) : 'ทุกเกจ'} · ${esc(f.date)} · ${esc(f.file)}</option>`).join('')
+                                      : '<option value="">ยังไม่มีไฟล์ — ทำที่คอมก่อน (frsec.ps1 pack แล้ว deploy)</option>';
+ uFileChg();
+}
+function uFileChg() { const f = files[+$('#uFile').value]; if (f && f.chip) setKind('chip'); else pickGauges(); }
+$('#uFile').onchange = uFileChg;
+function setKind(k) {
+ kind = k; $('#uKind').querySelectorAll('.kind').forEach(e => e.classList.toggle('on', e.dataset.k === k));
+ $('#uSome').classList.toggle('hide', k !== 'some'); $('#uChip').classList.toggle('hide', k !== 'chip'); pickUsers(); pickGauges();
+}
+$('#uKind').onclick = e => { const k = e.target.closest('.kind'); if (k) setKind(k.dataset.k); };
+function pickUsers() {
+ const keep = new Set([...$('#uUsers').querySelectorAll('input:checked')].map(i => i.value));
+ $('#uUsers').innerHTML = users.length ? users.map(u => `<label><input type="checkbox" value="${esc(u.uid)}" ${keep.has(u.uid) ? 'checked' : ''}> ${esc(nameOf(u.uid))}</label>`).join('') : '<div class="dim">ยังไม่มีลูกค้า</div>';
+}
+function pickGauges() {
+ const f = files[+$('#uFile').value], keep = $('#uGauge').value, gs = gauges.filter(g => !f || !f.chip || g.chip === f.chip);
+ $('#uGauge').innerHTML = gs.length ? gs.map(g => `<option value="${esc(g.uid)}|${esc(g.chip)}">#${g.ok || '-'} · ${esc(chipFmt(g.chip))} · ${esc(nameOf(g.uid))}</option>`).join('')
+  : '<option value="">' + (f && f.chip ? 'ยังไม่มีลูกค้าที่ผูกเกจ ' + esc(chipFmt(f.chip)) : 'ยังไม่มีเกจ') + '</option>';
+ if (keep && gs.some(g => g.uid + '|' + g.chip === keep)) $('#uGauge').value = keep;
+}
+$('#uGo').onclick = async () => {
+ const f = files[+$('#uFile').value]; if (!f) { say('#uMsg', 'เลือกไฟล์ก่อน', 'err'); return; }
+ let audience = ['all'], chip = '', who = 'ทุกคน';
+ if (kind === 'some') { audience = [...$('#uUsers').querySelectorAll('input:checked')].map(i => i.value); if (!audience.length) { say('#uMsg', 'ติ๊กเลือกลูกค้าอย่างน้อย 1 คน', 'err'); return; } who = audience.length + ' คน'; }
+ if (kind === 'chip') { const v = $('#uGauge').value; if (!v) { say('#uMsg', 'เลือกเกจ', 'err'); return; } const p = v.split('|'); audience = [p[0]]; chip = p[1]; who = 'เกจ ' + chipFmt(chip); }
+ if (f.chip && kind !== 'chip') { say('#uMsg', 'ไฟล์นี้ทำไว้สำหรับเกจเครื่องเดียว — เลือก "เกจเครื่องเดียว"', 'err'); return; }
+ if (f.chip && f.chip !== chip) { say('#uMsg', 'ไฟล์นี้ทำไว้สำหรับเกจอีกเครื่อง', 'err'); return; }
+ if (!confirm('ปล่อย FW ' + f.ver + ' ให้ ' + who + ' ?')) return;
+ const notes = $('#uNotes').value.trim().slice(0, 500);
+ try { await addDoc(collection(db, 'releases'), {ver: f.ver, file: f.file, size: f.size || 0, notes, kind, audience, chip, createdAt: serverTimestamp(), active: true});
+  if (kind === 'all' && $('#uNews').checked)
+   await addDoc(collection(db, 'news'), {title: 'อัปเดตเกจ FW ' + f.ver + ' มาแล้ว', body: (notes ? notes + '\n' : '') + 'อัปเดตได้ที่ แอป › ตั้งค่า › อัปเดตเกจ (ใช้คอม + สาย USB)', kind: 0, link: '', pinned: false, active: true, createdAt: serverTimestamp(), updatedAt: serverTimestamp()});
+  say('#uMsg', 'ปล่อยแล้ว ✓ ลูกค้าเห็นในแอป › ตั้งค่า › อัปเดตเกจ', 'ok'); $('#uNotes').value = ''; $('#uNews').checked = false;
+ } catch (e) { say('#uMsg', 'ไม่สำเร็จ (' + ERRC(e) + ')', 'err'); }
+};
+function relDraw() {
+ const list = rels.slice().sort((a, b) => ms(b.createdAt) - ms(a.createdAt));
+ $('#rels').innerHTML = list.length ? list.map(r => {
+  const aud = Array.isArray(r.audience) ? r.audience : [];
+  const who = r.kind === 'chip' ? '🔧 เกจ ' + esc(chipFmt(r.chip)) + ' · ' + esc(nameOf(aud[0])) : r.kind === 'some' ? '🧪 ' + aud.map(x => esc(nameOf(x))).join(', ') : '🌐 ทุกคน';
+  return `<div class="rel${r.active === false ? ' off' : ''}"><span class="v">FW ${esc(r.ver)}</span><div class="w"><div>${who}${r.active === false ? ' · <b class="warn">หยุดปล่อยแล้ว</b>' : ''}</div><div class="dim">${esc(r.notes || '')}${r.notes ? ' · ' : ''}${ago(r.createdAt)} · ${esc(r.file)}</div></div>
+   <button class="b s" data-act="${esc(r.id)}">${r.active === false ? 'ปล่อยอีกครั้ง' : 'หยุดปล่อย'}</button><button class="b s o" data-rdel="${esc(r.id)}">ลบ</button></div>`;
+ }).join('') : '<div class="empty">ยังไม่มี</div>';
+}
+$('#rels').onclick = async e => {
+ const a = e.target.closest('[data-act]'), d = e.target.closest('[data-rdel]');
+ try {
+  if (a) { const r = rels.find(x => x.id === a.dataset.act); await updateDoc(doc(db, 'releases', r.id), {active: r.active === false}); }
+  if (d && confirm('ลบรายการนี้?')) await deleteDoc(doc(db, 'releases', d.dataset.rdel));
+ } catch (err) { alert('ไม่สำเร็จ ' + ERRC(err)); }
+};
