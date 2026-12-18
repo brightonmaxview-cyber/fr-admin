@@ -118,6 +118,12 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--red2)}
 .ctl span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim)}.ctl span b{display:block;color:#fff;font-size:14px}
 .ctl em{font-style:normal;font-size:20px}
 .help{font-size:13.5px;line-height:1.7;color:#cfcfd6}.help ol{padding-left:20px;margin:6px 0}.help b{color:#fff}
+.cm .nk{display:block;font-size:11.5px;font-weight:800;color:#9fb4ff;margin-bottom:2px;cursor:default}
+.cm .nk i{font-style:normal;background:var(--red);color:#fff;border-radius:6px;padding:0 5px;font-size:10px;margin-left:4px}
+.cm small button{background:none;border:0;color:inherit;text-decoration:underline;font-size:10.5px;cursor:pointer;padding:0;margin-left:6px;opacity:.85}
+.tag.ok{background:#0b1f13;color:#7ee2a3}.tag.wt{background:#1f170a;color:#ffcf7a}.tag.no{background:#24090d;color:#ff9aa2}
+.gmi{display:flex;gap:8px;align-items:center;padding:8px 6px;border-bottom:1px solid #16161b;font-size:13.5px;min-width:0}
+.gmi .w{flex:1;min-width:0}.gmi .w b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gmi .w span{display:block;font-size:12px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -126,7 +132,9 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--red2)}
  <nav id="nav" class="hide">
   <button class="on" data-t="dash">แดชบอร์ด</button>
   <button data-t="cust">ลูกค้า</button>
+  <button data-t="appr">ยืนยันเกจ<span class="bd hide" id="apprBd"></span></button>
   <button data-t="chat">แชท<span class="bd hide" id="chatBd"></span></button>
+  <button data-t="grp">แชทกลุ่ม</button>
   <button data-t="news">ประกาศ</button>
   <button data-t="up">อัปเดต</button>
   <button data-t="set">ตั้งค่า</button>
@@ -148,6 +156,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--red2)}
   <div class="stat" data-go="cust"><b id="dAll">-</b><span>ลูกค้าทั้งหมด</span></div>
   <div class="stat" data-go="cust"><b id="dOn" class="ok">-</b><span>ออนไลน์ตอนนี้</span></div>
   <div class="stat" data-go="chat"><b id="dUn" class="warn">-</b><span>แชทรอตอบ</span></div>
+  <div class="stat" data-go="appr"><b id="dAp" class="warn">-</b><span>รอยืนยันเกจ</span></div>
   <div class="stat" data-go="cust"><b id="dG">-</b><span>เกจแท้ที่ผูกบัญชี</span></div>
   <div class="stat" data-go="cust"><b id="dNew">-</b><span>สมัครใหม่ 7 วัน</span></div>
   <div class="stat" data-go="news"><b id="dNews">-</b><span>ประกาศที่แสดงอยู่</span></div>
@@ -176,6 +185,28 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--red2)}
   <div class="seg" id="flt"><button class="on" data-f="all">ทั้งหมด</button><button data-f="on">ออนไลน์</button><button data-f="ng">ยังไม่มีเกจ</button><button data-f="feat">มีฟีเจอร์พิเศษ</button></div>
  </div>
  <div id="list"><div class="empty">กำลังโหลด...</div></div>
+</section>
+
+<!-- ================= gauge check: who may use the app (access/{uid}) ================= -->
+<section id="t-appr" class="hide">
+ <div class="card"><h2>ยืนยันเกจ — ใครใช้แอปได้</h2><div class="dim" style="line-height:1.75">แอปของลูกค้าล็อกไว้จนกว่าร้านจะอนุมัติ (ใช้ได้แค่ตั้งค่าเชื่อมต่อเกจ แชทกับร้าน และดูช่องทางติดต่อ)<br>
+  ลูกค้าต่อ Wi-Fi เกจ → แอปอ่าน <b>รหัสเกจแท้</b> จากตัวเกจ (มีลายเซ็นของ FEEL RACING ปลอมไม่ได้) → ส่งคำขอมาที่นี่ พร้อมเลขเครื่อง <b>#</b><br>
+  ดูว่าเลขเครื่องตรงกับที่ขายให้ลูกค้าคนนี้ แล้วกด <b>อนุมัติ</b> — แอปของลูกค้าจะเปิดเองทันที · 1 เกจ ผูกได้ 1 บัญชี (ย้ายได้ด้วยปุ่ม ปลดเกจ)</div></div>
+ <div class="card"><h2>รออนุมัติ <span class="r dim" id="apN"></span></h2><div id="apList"><div class="empty">กำลังโหลด...</div></div></div>
+ <div class="card"><h2>อนุมัติแล้ว <span class="r dim" id="apOkN"></span></h2><div id="apOk"><div class="empty">กำลังโหลด...</div></div></div>
+</section>
+
+<!-- ================= group chat of approved owners (group/main/messages, profiles) ================= -->
+<section id="t-grp" class="hide">
+ <div class="chat">
+  <div class="card"><h2>สมาชิกในกลุ่ม <span class="r dim" id="gmN"></span></h2><div class="dim" style="font-size:12px;margin-bottom:6px">ปิดแชท = อ่านได้ แต่ส่งข้อความในกลุ่มไม่ได้</div><div class="th" id="gmList"></div></div>
+  <div class="card">
+   <div class="chd"><b>👥 แชทกลุ่ม Smart Gauge</b><span class="dim">สมาชิกที่อนุมัติแล้วเห็นทุกคน · ข้อความของร้านมีป้าย “ร้าน” · ลบข้อความได้</span></div>
+   <div class="cv" id="gv"></div>
+   <div class="cin"><textarea id="gTx" maxlength="1000" placeholder="พิมพ์ในนามร้าน FEEL RACING... (Enter = ส่ง · Shift+Enter = ขึ้นบรรทัดใหม่)"></textarea><button class="b r" id="gGo">ส่ง</button></div>
+   <div class="msg" id="gMsg"></div>
+  </div>
+ </div>
 </section>
 
 <!-- ================= chat ================= -->
