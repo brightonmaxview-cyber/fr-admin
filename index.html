@@ -4,9 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src https://*.googleapis.com https://www.gstatic.com https://brightonmaxview-cyber.github.io; frame-src https://admin-feelracing.firebaseapp.com; base-uri 'none'; form-action 'none'">
 <title>FEEL RACING Admin</title>
 <style>
-:root{--red:#e8202c;--red2:#ff4650;--bg:#08080a;--card:#111115;--card2:#0c0c0f;--line:#1f1f26;--line2:#2a2a33;--txt:#f3f3f5;--dim:#8a8a96;--ok:#2fd36b;--warn:#ffb020;--cy:#3cc8ff}
+:root{--red:#e8202c;--red2:#ff4650;--bg:#08080a;--card:#111115;--card2:#0c0c0f;--line:#1f1f26;--line2:#2a2a33;--txt:#f3f3f5;--dim:#8a8a96;--ok:#2fd36b;--warn:#ffb020;--cy:#3cc8ff;--num:"Bahnschrift","Segoe UI",sans-serif}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{background:var(--bg);color:var(--txt);font:15px/1.45 -apple-system,"Segoe UI",Roboto,"Leelawadee UI",Tahoma,sans-serif}
 body{min-height:100vh;background:radial-gradient(900px 420px at 50% -160px,rgba(232,32,44,.16),transparent 70%) var(--bg)}
@@ -16,45 +18,52 @@ header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;
 .brand b{font-weight:900;font-style:italic;font-size:17px}.brand b em{color:var(--red2);font-style:italic}
 .brand span{font-size:11px;color:var(--warn);letter-spacing:2px;border:1px solid #4a3a10;background:#221a06;border-radius:6px;padding:1px 7px}
 nav{display:flex;gap:4px;flex:1;overflow-x:auto}
-nav button{padding:7px 12px;border:1px solid transparent;border-radius:9px;background:none;color:var(--dim);font-weight:800;font-size:13px;cursor:pointer;white-space:nowrap}
+nav button{position:relative;padding:7px 12px;border:1px solid transparent;border-radius:9px;background:none;color:var(--dim);font-weight:800;font-size:13px;cursor:pointer;white-space:nowrap}
 nav button.on{color:#fff;background:#18181d;border-color:var(--line2);box-shadow:inset 0 -2px 0 var(--red2)}
-nav button small{font-size:10px;color:var(--warn);margin-left:4px}
+.bd{display:inline-block;min-width:17px;margin-left:5px;padding:0 5px;border-radius:9px;background:var(--red);color:#fff;font:700 11px/17px var(--num)}
 .who{font-size:12px;color:var(--dim);display:flex;align-items:center;gap:8px}
-main{max-width:1100px;margin:0 auto;padding:16px}
+main{max-width:1150px;margin:0 auto;padding:16px}
 .card{background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
 .card h2{font-size:12px;font-weight:800;letter-spacing:1.6px;color:var(--dim);margin-bottom:10px;display:flex;align-items:center;gap:8px}
 .card h2::before{content:"";width:3px;height:12px;border-radius:2px;background:var(--red2)}
-button.b{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 15px;border:1px solid var(--line2);border-radius:10px;background:#18181d;color:#fff;font-weight:800;font-size:14px;cursor:pointer;white-space:nowrap}
+.card h2 .r{margin-left:auto;letter-spacing:0;font-weight:600}
+button.b{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 15px;border:1px solid var(--line2);border-radius:10px;background:#18181d;color:#fff;font-weight:800;font-size:14px;cursor:pointer;white-space:nowrap;font-family:inherit}
+button.b:hover{filter:brightness(1.2)}button.b:disabled{opacity:.4;cursor:default}
 button.r{background:var(--red);border-color:var(--red)}button.s{padding:5px 10px;font-size:12px}
-input{background:#0a0a0c;color:#fff;border:1px solid var(--line2);border-radius:9px;padding:9px 11px;font-size:15px;min-width:0;width:100%}
-input:focus{outline:none;border-color:#5a5a66}
+button.o{background:transparent;border-color:#6a1d25;color:#ff7a84}
+input,textarea,select{background:#0a0a0c;color:#fff;border:1px solid var(--line2);border-radius:9px;padding:9px 11px;font:inherit;font-size:14px;min-width:0;width:100%}
+input:focus,textarea:focus,select:focus{outline:none;border-color:#5a5a66}
+textarea{min-height:70px;resize:vertical}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--red2)}
 .dim{color:var(--dim);font-size:13px}.ok{color:var(--ok)}.err{color:var(--red2)}.warn{color:var(--warn)}
 .msg{min-height:20px;margin-top:8px;font-weight:700;font-size:14px}
 .hide{display:none!important}
 #login{max-width:380px;margin:12vh auto 0}
 #login label{display:block;font-size:13px;color:var(--dim);margin:10px 0 4px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
-.stat{background:#0d0d10;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
-.stat b{display:block;font:800 28px "Bahnschrift","Segoe UI",sans-serif}.stat span{font-size:12px;color:var(--dim)}
+.stat{background:#0d0d10;border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:default}
+.stat[data-go]{cursor:pointer}.stat[data-go]:hover{border-color:var(--line2)}
+.stat b{display:block;font:800 28px var(--num)}.stat span{font-size:12px;color:var(--dim)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:0 12px;align-items:start}
 .tools{display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
 .tools input{flex:1;min-width:200px}
-.seg{display:flex;border:1px solid var(--line2);border-radius:10px;overflow:hidden}
-.seg button{padding:8px 12px;background:none;border:0;color:var(--dim);font-weight:800;font-size:13px;cursor:pointer}
+.seg{display:flex;border:1px solid var(--line2);border-radius:10px;overflow:hidden;flex-wrap:wrap}
+.seg button{padding:8px 12px;background:none;border:0;color:var(--dim);font-weight:800;font-size:13px;cursor:pointer;font-family:inherit}
 .seg button.on{background:#1d1d23;color:#fff}
 .cu{border:1px solid var(--line);background:#0b0b0e;border-radius:12px;padding:11px 13px;margin-bottom:8px}
 .cu .top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .cu .em{font-weight:800;word-break:break-all}
 .cu .ls{margin-left:auto;font-size:12px;color:var(--dim);white-space:nowrap}
-.dot{width:9px;height:9px;border-radius:50%;background:#444;flex:none}.dot.on{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.cu .act{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.cu a{color:var(--cy)}
+.dot{width:9px;height:9px;border-radius:50%;background:#444;flex:none;display:inline-block}.dot.on{background:var(--ok);box-shadow:0 0 10px var(--ok)}
 .tag{display:inline-block;font-size:11px;padding:1px 8px;border-radius:9px;background:#1d1d23;color:var(--dim)}
 .ga{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .g{font-size:12.5px;border:1px solid var(--line2);border-radius:9px;padding:5px 9px;background:#101014}
-.g b{font-family:"Bahnschrift","Segoe UI",sans-serif;letter-spacing:.5px}
+.g b{font-family:var(--num);letter-spacing:.5px}
 .g.bad{border-color:#6a1d25;color:#ff9aa2}
-.empty{text-align:center;color:var(--dim);padding:30px 10px}
-.soon{text-align:center;color:var(--dim);padding:40px 10px;line-height:1.8}
-textarea,select{background:#0a0a0c;color:#fff;border:1px solid var(--line2);border-radius:9px;padding:9px 11px;font:inherit;font-size:14px;width:100%}
-textarea{min-height:64px;resize:vertical}
+.g button{margin-left:6px}
+.empty{text-align:center;color:var(--dim);padding:24px 10px}
 .f{margin-bottom:12px}.f>label{display:block;font-size:13px;color:var(--dim);margin-bottom:5px;font-weight:700}
 .kinds{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
 .kind{border:1px solid var(--line2);border-radius:11px;padding:10px 12px;cursor:pointer;background:#0d0d10}
@@ -63,25 +72,63 @@ textarea{min-height:64px;resize:vertical}
 .picks{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px}
 .picks label{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;cursor:pointer;font-size:14px}
 .picks label:hover{background:#15151a}
-.picks input{width:18px;height:18px;accent-color:var(--red2)}
-.rel{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);background:#0b0b0e;border-radius:12px;padding:10px 12px;margin-bottom:8px}
-.rel .v{font:800 18px "Bahnschrift","Segoe UI",sans-serif}.rel .w{flex:1;min-width:200px}.rel.off{opacity:.45}
-.g button{margin-left:6px}
+.rel,.it{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);background:#0b0b0e;border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.rel .v{font:800 18px var(--num)}.rel .w,.it .w{flex:1;min-width:200px}.rel.off,.it.off{opacity:.45}
+.it .w b{display:block}.it .w div{white-space:pre-wrap;word-break:break-word;font-size:13.5px;color:#cfcfd6}
 #modal{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px}
 #modal .card{width:100%;max-width:460px;margin:0}
 .fl{display:flex;flex-direction:column;gap:4px;margin:10px 0}
 .fl label{display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:9px;cursor:pointer}
-.fl input{width:18px;height:18px;accent-color:var(--red2)}
 .key{font-size:12px;padding:8px 10px;border-radius:9px;background:#0d0d10;border:1px dashed var(--line2);margin-top:8px}
+.li{display:flex;gap:10px;align-items:center;padding:8px 4px;border-bottom:1px solid #16161b;font-size:14px;min-width:0}
+.li:last-child{border-bottom:0}.li .w{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li[data-chat]{cursor:pointer}.li[data-chat]:hover{background:#121216}
+.bars{display:grid;gap:6px}.bars div{display:grid;grid-template-columns:90px 1fr 34px;gap:8px;align-items:center;font-size:13px}
+.bars i{display:block;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--red),var(--red2))}
+.bars em{font-style:normal;text-align:right;font-family:var(--num)}
+/* chat */
+.chat{display:grid;grid-template-columns:300px 1fr;gap:12px;height:calc(100vh - 110px);min-height:420px}
+.chat .card{margin:0;display:flex;flex-direction:column;min-height:0}
+.th{flex:1;overflow:auto;min-height:0}
+.thi{display:flex;gap:9px;align-items:center;padding:9px 8px;border-radius:10px;cursor:pointer;min-width:0}
+.thi:hover{background:#141418}.thi.on{background:#1d1d23}
+.thi .w{flex:1;min-width:0}.thi .w b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.thi .w span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;color:var(--dim)}
+.thi.un .w b,.thi.un .w span{color:#fff}.thi .t{font-size:11px;color:var(--dim);white-space:nowrap}
+.cv{flex:1;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:8px 2px;min-height:0}
+.cm{max-width:78%;padding:8px 11px;border-radius:14px;font-size:14.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+.cm.a{align-self:flex-end;background:var(--red);border-bottom-right-radius:4px}
+.cm.u{align-self:flex-start;background:#1d1d23;border:1px solid var(--line2);border-bottom-left-radius:4px}
+.cm small{display:block;font-size:10.5px;opacity:.7;margin-top:2px}
+.cday{align-self:center;font-size:11.5px;color:var(--dim);margin:6px 0}
+.cin{display:flex;gap:8px;margin-top:8px;align-items:flex-end}.cin textarea{min-height:46px;max-height:140px}
+.qr{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chd{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--line)}
+@media(max-width:760px){.chat{grid-template-columns:1fr;height:auto}.chat .card{height:auto}.th{max-height:240px}.cv{height:55vh;flex:none}}
+/* announcements + contacts preview (same look as the app) */
+.nws{display:flex;gap:10px;align-items:flex-start;padding:11px 13px;border-radius:12px;border:1px solid #23324a;background:#0c1320;color:#cfe3ff;font-size:14px;line-height:1.5}
+.nws.k1{border-color:#4a3a10;background:#17120a;color:#ffe2a8}.nws.k2{border-color:#5a1d25;background:#1c0a0d;color:#ffc6cb}
+.nws .grow{flex:1;min-width:0;white-space:pre-wrap;word-break:break-word}.nws b{display:block;color:#fff;font-size:15px;white-space:normal}
+.nws a{color:inherit;font-weight:800}
+.ctr{display:grid;grid-template-columns:150px 1fr 1.4fr auto;gap:6px;align-items:center;margin-bottom:6px}
+.ctr .bt{display:flex;gap:4px}
+@media(max-width:700px){.ctr{grid-template-columns:1fr 1fr}.ctr .bt{grid-column:1/-1}}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
+.ctl a,.ctl div{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line2);border-radius:11px;background:#0d0d10;color:#fff;text-decoration:none;font-size:13px;min-width:0}
+.ctl span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim)}.ctl span b{display:block;color:#fff;font-size:14px}
+.ctl em{font-style:normal;font-size:20px}
+.help{font-size:13.5px;line-height:1.7;color:#cfcfd6}.help ol{padding-left:20px;margin:6px 0}.help b{color:#fff}
 </style>
 </head>
 <body>
 <header>
  <div class="brand"><i></i><b>FEEL <em>RACING</em></b><span>ADMIN</span></div>
  <nav id="nav" class="hide">
-  <button class="on" data-t="cust">ลูกค้า</button>
+  <button class="on" data-t="dash">แดชบอร์ด</button>
+  <button data-t="cust">ลูกค้า</button>
+  <button data-t="chat">แชท<span class="bd hide" id="chatBd"></span></button>
+  <button data-t="news">ประกาศ</button>
   <button data-t="up">อัปเดต</button>
-  <button data-t="chat">แชท<small>เร็ว ๆ นี้</small></button>
   <button data-t="set">ตั้งค่า</button>
  </nav>
  <div class="who hide" id="who"><span id="whoEm"></span><button class="b s" id="out">ออก</button></div>
@@ -89,12 +136,34 @@ textarea{min-height:64px;resize:vertical}
 <main>
 <div class="card" id="login">
  <h2>เข้าสู่ระบบแอดมิน</h2>
- <label>อีเมล</label><input id="em" type="email" autocomplete="username">
- <label>รหัสผ่าน</label><input id="pw" type="password" autocomplete="current-password">
+ <label for="em">อีเมล</label><input id="em" type="email" autocomplete="username">
+ <label for="pw">รหัสผ่าน</label><input id="pw" type="password" autocomplete="current-password">
  <div style="margin-top:14px;display:flex;gap:8px"><button class="b r" id="go">เข้าสู่ระบบ</button><button class="b s" id="forgot">ลืมรหัสผ่าน</button></div>
  <div class="msg" id="lmsg"></div>
 </div>
 
+<!-- ================= dashboard ================= -->
+<section id="t-dash" class="hide">
+ <div class="stats">
+  <div class="stat" data-go="cust"><b id="dAll">-</b><span>ลูกค้าทั้งหมด</span></div>
+  <div class="stat" data-go="cust"><b id="dOn" class="ok">-</b><span>ออนไลน์ตอนนี้</span></div>
+  <div class="stat" data-go="chat"><b id="dUn" class="warn">-</b><span>แชทรอตอบ</span></div>
+  <div class="stat" data-go="cust"><b id="dG">-</b><span>เกจแท้ที่ผูกบัญชี</span></div>
+  <div class="stat" data-go="cust"><b id="dNew">-</b><span>สมัครใหม่ 7 วัน</span></div>
+  <div class="stat" data-go="news"><b id="dNews">-</b><span>ประกาศที่แสดงอยู่</span></div>
+ </div>
+ <div class="grid2">
+  <div class="card"><h2>แชทล่าสุด <span class="r"><button class="b s" data-go="chat">เปิดแชท ›</button></span></h2><div id="dChats"></div></div>
+  <div class="card"><h2>ออนไลน์ตอนนี้</h2><div id="dOnL"></div></div>
+  <div class="card"><h2>เวอร์ชันเกจของลูกค้า <span class="r dim" id="dLatest"></span></h2><div class="bars" id="dFw"></div></div>
+  <div class="card"><h2>สมัครล่าสุด</h2><div id="dNewL"></div></div>
+ </div>
+ <div class="card"><h2>ทางลัด</h2><div style="display:flex;gap:8px;flex-wrap:wrap">
+  <button class="b r" data-go="news">📢 เขียนประกาศ</button><button class="b" data-go="up">🚀 ปล่อยอัปเดต</button><button class="b" data-go="chat">💬 ตอบแชท</button><button class="b" data-go="set">☎ แก้ช่องทางติดต่อ</button>
+ </div></div>
+</section>
+
+<!-- ================= customers ================= -->
 <section id="t-cust" class="hide">
  <div class="stats">
   <div class="stat"><b id="sAll">-</b><span>ลูกค้าทั้งหมด</span></div>
@@ -103,11 +172,48 @@ textarea{min-height:64px;resize:vertical}
   <div class="stat"><b id="sNew">-</b><span>สมัครใหม่ 7 วัน</span></div>
  </div>
  <div class="tools">
-  <input id="q" placeholder="ค้นหา อีเมล / เลขเครื่อง / รหัสเกจ">
-  <div class="seg" id="flt"><button class="on" data-f="all">ทั้งหมด</button><button data-f="on">ออนไลน์</button><button data-f="ng">ยังไม่มีเกจ</button></div>
+  <input id="q" placeholder="ค้นหา ชื่อ / อีเมล / เบอร์ / เลขเครื่อง / รหัสเกจ">
+  <div class="seg" id="flt"><button class="on" data-f="all">ทั้งหมด</button><button data-f="on">ออนไลน์</button><button data-f="ng">ยังไม่มีเกจ</button><button data-f="feat">มีฟีเจอร์พิเศษ</button></div>
  </div>
  <div id="list"><div class="empty">กำลังโหลด...</div></div>
 </section>
+
+<!-- ================= chat ================= -->
+<section id="t-chat" class="hide">
+ <div class="chat">
+  <div class="card"><h2>ห้องแชท</h2>
+   <select id="chNew" style="margin-bottom:8px"><option value="">＋ เริ่มแชทกับลูกค้า...</option></select>
+   <div class="th" id="thList"></div></div>
+  <div class="card">
+   <div class="chd" id="chHead"><span class="dim">เลือกห้องแชททางซ้าย</span></div>
+   <div class="cv" id="cv"></div>
+   <div id="chBox" class="hide">
+    <div class="qr" id="qr"></div>
+    <div class="cin"><textarea id="chTx" maxlength="2000" placeholder="พิมพ์ข้อความ... (Enter = ส่ง · Shift+Enter = ขึ้นบรรทัดใหม่)"></textarea><button class="b r" id="chGo">ส่ง</button></div>
+    <div class="msg" id="chMsg"></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<!-- ================= announcements ================= -->
+<section id="t-news" class="hide">
+ <div class="grid2">
+  <div class="card"><h2 id="nHead">เขียนประกาศใหม่</h2>
+   <div class="f"><label for="nT">หัวข้อ</label><input id="nT" maxlength="80" placeholder="เช่น เกจ FW 5.8 มาแล้ว"></div>
+   <div class="f"><label for="nB">รายละเอียด</label><textarea id="nB" maxlength="1000" placeholder="ลูกค้าเห็นข้อความนี้ในแอป (ด้านบนของแอป + ตั้งค่า › ประกาศจากร้าน)"></textarea></div>
+   <div class="f"><label>ประเภท</label><div class="seg" id="nK"><button class="on" data-k="0">📰 ข่าวทั่วไป</button><button data-k="1">🎁 โปรโมชั่น</button><button data-k="2">⚠ สำคัญ</button></div></div>
+   <div class="f"><label for="nL">ลิงก์ (ไม่บังคับ · ต้องขึ้นต้นด้วย https://)</label><input id="nL" maxlength="300" placeholder="https://..."></div>
+   <div class="f"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="nP"> 📌 ปักหมุดไว้บนสุด</label></div>
+   <div class="f"><label>ตัวอย่างในแอปลูกค้า</label><div id="nPrev"></div></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="b r" id="nGo">📢 ประกาศเลย</button><button class="b hide" id="nCancel">ยกเลิกการแก้ไข</button></div>
+   <div class="msg" id="nMsg"></div>
+  </div>
+  <div class="card"><h2>ประกาศทั้งหมด</h2><div id="nList"><div class="empty">ยังไม่มีประกาศ</div></div></div>
+ </div>
+</section>
+
+<!-- ================= updates ================= -->
 <section id="t-up" class="hide">
  <div class="card"><h2>ปล่อยอัปเดตใหม่</h2>
   <div class="f"><label>1. ไฟล์อัปเดต <span class="dim" style="font-weight:400">(ทำที่คอม: build → tools\frsec.ps1 pack → deploy)</span></label><select id="uFile"><option>กำลังโหลดรายการไฟล์...</option></select></div>
@@ -119,20 +225,42 @@ textarea{min-height:64px;resize:vertical}
    </div></div>
   <div class="f hide" id="uSome"><label>เลือกลูกค้า</label><div class="picks" id="uUsers"></div></div>
   <div class="f hide" id="uChip"><label>เลือกเกจ</label><select id="uGauge"></select></div>
-  <div class="f"><label>3. รายละเอียด (ลูกค้าเห็นข้อความนี้)</label><textarea id="uNotes" placeholder="เช่น เพิ่มหน้าเกจแบบใหม่ / แก้ค่า AFR เพี้ยน"></textarea></div>
+  <div class="f"><label for="uNotes">3. รายละเอียด (ลูกค้าเห็นข้อความนี้)</label><textarea id="uNotes" maxlength="500" placeholder="เช่น เพิ่มหน้าเกจแบบใหม่ / แก้ค่า AFR เพี้ยน"></textarea></div>
+  <div class="f"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="uNews"> 📢 ประกาศให้ลูกค้ารู้ด้วย (เฉพาะแบบ ทุกคน)</label></div>
   <button class="b r" id="uGo">🚀 ปล่อยอัปเดต</button><div class="msg" id="uMsg"></div>
  </div>
  <div class="card"><h2>อัปเดตที่ปล่อยแล้ว</h2><div id="rels"><div class="empty">ยังไม่มี</div></div></div>
- <div class="card"><h2>ฟีเจอร์พิเศษ (จ่ายเพิ่ม)</h2><div class="dim">ไปที่แท็บ <b>ลูกค้า</b> › กดปุ่ม <b>ฟีเจอร์</b> ที่เกจของลูกค้า › ติ๊กฟีเจอร์ › เซ็นด้วยไฟล์กุญแจ — ลูกค้าต่อ Wi-Fi เกจแล้วเปิดแอป ฟีเจอร์จะติดตั้งเอง (ไม่ต้องเสียบสาย)<br>ตั้งชื่อฟีเจอร์ได้ที่แท็บ <b>ตั้งค่า</b></div></div>
 </section>
-<section id="t-chat" class="hide"><div class="card soon">แชทกับลูกค้า<br><span class="dim">ขั้นต่อไป</span></div></section>
+
+<!-- ================= settings ================= -->
 <section id="t-set" class="hide">
- <div class="card"><h2>ชื่อฟีเจอร์พิเศษ</h2>
-  <div class="dim" style="margin-bottom:8px">โปรแกรมในเกจรองรับ 8 ฟีเจอร์ (ช่อง 1–8) · ตั้งชื่อให้ตรงกับที่เขียนไว้ในโปรแกรม ลูกค้าจะเห็นชื่อนี้ในแอป</div>
-  <div id="fNames"></div>
-  <button class="b r" id="fSave" style="margin-top:10px">บันทึกชื่อฟีเจอร์</button><div class="msg" id="fMsg"></div>
+ <div class="card"><h2>ช่องทางติดต่อร้าน <span class="r dim">ลูกค้าเห็นในแอป › ตั้งค่า › ติดต่อร้าน</span></h2>
+  <div id="ctRows"></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button class="b s" id="ctAdd">＋ เพิ่มช่องทาง</button><button class="b r" id="ctSave">💾 บันทึกช่องทางติดต่อ</button></div>
+  <div class="msg" id="ctMsg"></div>
+  <div class="f" style="margin-top:8px"><label>ตัวอย่างในแอปลูกค้า (กดลองได้)</label><div class="ctl" id="ctPrev"></div></div>
  </div>
- <div class="card soon">ช่องทางติดต่อ (Facebook · โทร · LINE) · ประกาศ<br><span class="dim">ขั้นต่อไป</span></div>
+ <div class="grid2">
+  <div class="card"><h2>ชื่อฟีเจอร์พิเศษ (ช่อง 1–8)</h2>
+   <div id="fNames"></div>
+   <button class="b r" id="fSave" style="margin-top:10px">บันทึกชื่อฟีเจอร์</button><div class="msg" id="fMsg"></div>
+  </div>
+  <div class="card"><h2>ฟีเจอร์พิเศษคืออะไร</h2><div class="help">
+   เกจทุกเครื่องมี <b>“สวิตช์ฟีเจอร์” 8 ช่อง</b> อยู่ในไลเซนส์ของเครื่องนั้น ไลเซนส์เซ็นด้วยกุญแจของร้าน ลูกค้าแก้เองหรือก๊อปไปเครื่องอื่นไม่ได้
+   <br>ช่องไหนเปิด ฟีเจอร์ที่ผูกกับช่องนั้นในโปรแกรมเกจจะทำงาน
+   <br><b>ชื่อในหน้านี้เป็นแค่ป้ายชื่อ</b> ให้แอดมินและลูกค้าเห็น การตั้งชื่ออย่างเดียวไม่ได้สร้างฟีเจอร์ใหม่ ตัวฟีเจอร์ต้องเขียนไว้ในโปรแกรมเกจก่อน
+   <ol><li>เขียนฟีเจอร์ในโปรแกรมเกจ ผูกกับช่องหมายเลข N แล้วปล่อยอัปเดตให้ทุกคน (ฟีเจอร์ยังปิดอยู่)</li>
+   <li>ตั้งชื่อช่อง N ที่นี่ เช่น “หน้าเกจจับเวลา 0-100”</li>
+   <li>ลูกค้าจ่ายเงินแล้ว ไปที่แท็บ <b>ลูกค้า</b> › ปุ่ม <b>ฟีเจอร์</b> ที่เกจของเขา › ติ๊กช่อง › เซ็นด้วยไฟล์กุญแจ</li>
+   <li>ลูกค้าต่อ Wi-Fi เกจแล้วเปิดแอป ฟีเจอร์จะติดตั้งลงเกจเอง ไม่ต้องเสียบสาย</li></ol>
+   <span class="dim">ช่องที่ยังไม่ได้ตั้งชื่อ = ยังไม่ใช้ · ปิดฟีเจอร์ก็ทำแบบเดียวกัน (เอาติ๊กออก แล้วเซ็นใหม่)</span>
+  </div></div>
+ </div>
+ <div class="card"><h2>ความปลอดภัย</h2><div class="help">
+  • หน้านี้เปิดได้เฉพาะบัญชีแอดมิน (เช็คที่เซิร์ฟเวอร์ด้วยกฎ Firestore ไม่ใช่แค่ในหน้าเว็บ)<br>
+  • ไฟล์กุญแจ <b>fr_master.key</b> ใช้เซ็นในเครื่องนี้เท่านั้น ไม่ถูกส่งขึ้นเว็บ · ปิดแท็บแล้วกุญแจหายจากหน่วยความจำ · ห้ามส่งไฟล์ให้ใคร<br>
+  • ใช้รหัสผ่านแอดมินที่ยาวและไม่ซ้ำกับที่อื่น · ใช้คอมเครื่องอื่นเสร็จแล้วกด <b>ออก</b> ทุกครั้ง
+ </div></div>
 </section>
 </main>
 <div id="modal" class="hide"><div class="card">
@@ -144,242 +272,6 @@ textarea{min-height:64px;resize:vertical}
  <div style="display:flex;gap:8px;margin-top:12px"><button class="b r" id="mGo">✍ เซ็นและส่งให้ลูกค้า</button><button class="b" id="mX">ปิด</button></div>
  <div class="msg" id="mMsg"></div>
 </div></div>
-<script type="module">
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { getFirestore, collection, collectionGroup, onSnapshot, doc, setDoc, addDoc, updateDoc, deleteDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-
-const ADMIN_UID = '8PzbLQyABLM3t3PTbPBiadzQajC3';
-const app = initializeApp({apiKey:"AIzaSyBeKr6IK9geMM11IB9GLbQ-r_D_KMdLhnA",authDomain:"admin-feelracing.firebaseapp.com",projectId:"admin-feelracing",storageBucket:"admin-feelracing.firebasestorage.app",messagingSenderId:"1002926383533",appId:"1:1002926383533:web:46b5906edac34263b0c124"});
-const auth = getAuth(app); auth.languageCode = 'th';
-const db = getFirestore(app);
-const $ = s => document.querySelector(s);
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const say = (id, t, c) => { const e = $(id); e.textContent = t; e.className = 'msg ' + (c || ''); };
-
-// ---- gauge license check (same key as the gauge + the app)
-const FR_PUB = '042f34cbdb1a5d6b5a43068b7cd05433879c44dff50c49c688d4545e38dc4465064513bb1b2d2e7297a241437fc6fd0cbaae16d4078ca572836b470f474f636361';
-const hexB = h => new Uint8Array((h.match(/../g) || []).map(x => parseInt(x, 16)));
-const licCache = {};
-async function licCheck(lic, id) {
- if (!lic) return 0;
- if (licCache[lic + id] !== undefined) return licCache[lic + id];
- let r = 0;
- try {
-  const b = hexB(lic);
-  if (b.length === 88 && String.fromCharCode(...b.slice(0, 4)) === 'FRL1') {
-   const mac = [...b.slice(8, 14)].map(x => x.toString(16).padStart(2, '0')).join('');
-   if (mac === id) {
-    const k = await crypto.subtle.importKey('raw', hexB(FR_PUB), {name: 'ECDSA', namedCurve: 'P-256'}, false, ['verify']);
-    if (await crypto.subtle.verify({name: 'ECDSA', hash: 'SHA-256'}, k, b.slice(24, 88), b.slice(0, 24))) r = new DataView(b.buffer).getUint32(16, true);
-   }
-  }
- } catch (e) {}
- return licCache[lic + id] = r;
-}
-
-// ---- login
-const ERR = {'auth/invalid-credential':'อีเมลหรือรหัสผ่านไม่ถูกต้อง','auth/too-many-requests':'ลองผิดหลายครั้ง — รอสักครู่','auth/network-request-failed':'ไม่มีอินเทอร์เน็ต','auth/invalid-email':'อีเมลไม่ถูกต้อง'};
-$('#go').onclick = async () => {
- say('#lmsg', 'กำลังเข้าสู่ระบบ...');
- try { await signInWithEmailAndPassword(auth, $('#em').value.trim(), $('#pw').value); $('#pw').value = ''; }
- catch (e) { say('#lmsg', ERR[e.code] || ('ไม่สำเร็จ (' + e.code + ')'), 'err'); }
-};
-$('#pw').onkeydown = e => { if (e.key === 'Enter') $('#go').click(); };
-$('#forgot').onclick = async () => {
- const em = $('#em').value.trim(); if (!em) { say('#lmsg', 'ใส่อีเมลก่อน', 'err'); return; }
- try { await sendPasswordResetEmail(auth, em); say('#lmsg', 'ส่งลิงก์ตั้งรหัสใหม่ไปที่อีเมลแล้ว', 'ok'); } catch (e) { say('#lmsg', ERR[e.code] || e.code, 'err'); }
-};
-$('#out').onclick = () => signOut(auth);
-
-let unsub = [];
-onAuthStateChanged(auth, u => {
- unsub.forEach(f => f()); unsub = [];
- const ok = u && u.uid === ADMIN_UID;
- if (u && !ok) { say('#lmsg', 'บัญชีนี้ไม่ใช่แอดมิน', 'err'); signOut(auth); return; }
- $('#login').classList.toggle('hide', ok);
- $('#nav').classList.toggle('hide', !ok); $('#who').classList.toggle('hide', !ok);
- document.querySelectorAll('section').forEach(s => s.classList.add('hide'));
- if (!ok) return;
- $('#whoEm').textContent = u.email;
- tab('cust');
- unsub.push(onSnapshot(collection(db, 'users'), s => { users = s.docs.map(d => ({uid: d.id, ...d.data()})); draw(); }, e => listErr(e)));
- unsub.push(onSnapshot(collectionGroup(db, 'gauges'), s => {
-  gauges = s.docs.map(d => ({chip: d.id, uid: d.ref.parent.parent.id, ...d.data()})); draw(); }, e => listErr(e)));
- unsub.push(onSnapshot(collectionGroup(db, 'licenses'), s => { lics = {}; s.docs.forEach(d => lics[d.id] = {uid: d.ref.parent.parent.id, ...d.data()}); draw(); }, () => {}));
- unsub.push(onSnapshot(doc(db, 'settings', 'features'), s => { const n = s.exists() ? (s.data().names || []) : []; featNames = [...Array(8)].map((_, i) => n[i] || ''); namesShow(); draw(); }, () => namesShow()));
- unsub.push(onSnapshot(collection(db, 'releases'), s => { rels = s.docs.map(d => ({id: d.id, ...d.data()})); relDraw(); }, () => {}));
- fileList();
-});
-function listErr(e) {
- $('#list').innerHTML = '<div class="empty err">อ่านข้อมูลไม่ได้ (' + esc(e.code) + ')<br><span class="dim">ยังไม่ได้วางกฎความปลอดภัย (firestore.rules) ใน Firebase หรือเปล่า?</span></div>';
-}
-
-// ---- tabs
-function tab(t) {
- document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
- document.querySelectorAll('section').forEach(s => s.classList.toggle('hide', s.id !== 't-' + t));
-}
-$('#nav').onclick = e => { const b = e.target.closest('button'); if (b) tab(b.dataset.t); };
-
-// ---- customers
-let users = [], gauges = [], filter = 'all';
-const ms = t => t && t.toMillis ? t.toMillis() : (t instanceof Date ? t.getTime() : 0);
-const ONLINE_MS = 3 * 60 * 1000;
-const isOn = u => Date.now() - ms(u.lastSeen) < ONLINE_MS;
-function ago(t) {
- const m = ms(t); if (!m) return '-';
- const s = (Date.now() - m) / 1000;
- if (s < 90) return 'เมื่อสักครู่';
- if (s < 3600) return Math.round(s / 60) + ' นาทีที่แล้ว';
- if (s < 86400) return Math.round(s / 3600) + ' ชม.ที่แล้ว';
- if (s < 86400 * 30) return Math.round(s / 86400) + ' วันที่แล้ว';
- return new Date(m).toLocaleDateString('th-TH');
-}
-const chipFmt = c => String(c || '').toUpperCase().replace(/^(.{4})(.{4})(.{4})$/, '$1-$2-$3');
-$('#flt').onclick = e => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.f; $('#flt').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); draw(); };
-$('#q').oninput = () => draw();
-
-let drawing = 0;
-async function draw() {
- const my = ++drawing;
- const byUser = {};
- for (const g of gauges) (byUser[g.uid] = byUser[g.uid] || []).push(g);
- for (const g of gauges) g.ok = await licCheck(g.lic, g.chip);
- if (my !== drawing) return;
- $('#sAll').textContent = users.length;
- $('#sOn').textContent = users.filter(isOn).length;
- $('#sG').textContent = new Set(gauges.map(g => g.chip)).size;
- $('#sNew').textContent = users.filter(u => Date.now() - ms(u.createdAt) < 7 * 86400000).length;
- const q = $('#q').value.trim().toLowerCase().replace(/-/g, '');
- let list = users.slice().sort((a, b) => ms(b.lastSeen) - ms(a.lastSeen));
- if (filter === 'on') list = list.filter(isOn);
- if (filter === 'ng') list = list.filter(u => !(byUser[u.uid] || []).length);
- if (q) list = list.filter(u => (u.email || '').toLowerCase().includes(q) ||
-   (byUser[u.uid] || []).some(g => g.chip.includes(q) || String(g.serial) === q.replace('#', '')));
-  pickUsers(); pickGauges(); relDraw();
- if (!list.length) { $('#list').innerHTML = '<div class="empty">' + (users.length ? 'ไม่พบลูกค้าที่ตรงกับที่ค้นหา' : 'ยังไม่มีลูกค้าสมัคร — ลูกค้าสมัครได้ในแอป › ตั้งค่า › บัญชีของฉัน') + '</div>'; return; }
- $('#list').innerHTML = list.map(u => {
-  const gs = byUser[u.uid] || [];
-  const ga = gs.length ? gs.map(g => { const L = lics[g.chip], fl = flagsOf(g.lic), pend = L && L.lic !== g.lic;
-   return `<span class="g${g.ok ? '' : ' bad'}">${g.ok ? '✓' : '⚠'} <b>#${g.ok || '-'}</b> · ${esc(chipFmt(g.chip))} · FW ${esc(g.fw || '-')}${g.ok ? '' : ' · ไม่ใช่เกจแท้'}${fl ? ' · ⭐ ' + esc(featText(fl)) : ''}${pend ? ' · <span class="warn">ฟีเจอร์รอติดตั้ง</span>' : ''}${g.ok ? `<button class="b s" data-feat="${g.uid}|${g.chip}">ฟีเจอร์</button>` : ''}</span>`; }).join('')
-                       : '<span class="dim">ยังไม่ได้ผูกเกจ</span>';
-  return `<div class="cu"><div class="top"><span class="dot${isOn(u) ? ' on' : ''}"></span><span class="em">${esc(u.email || u.uid)}</span>
-   ${u.app === 'installed' ? '<span class="tag">ติดตั้งแอปแล้ว</span>' : u.app ? '<span class="tag">เปิดในเบราว์เซอร์</span>' : ''}
-   <span class="ls">${isOn(u) ? '<span class="ok">ออนไลน์</span>' : 'ล่าสุด ' + ago(u.lastSeen)}</span></div>
-   <div class="ga">${ga}</div></div>`;
- }).join('');
-}
-setInterval(() => { if (users.length) draw(); }, 30000);
-$('#list').onclick = e => { const b = e.target.closest('[data-feat]'); if (b) { const [uid, chip] = b.dataset.feat.split('|'); openFeat(uid, chip); } };
-const emailOf = uid => (users.find(u => u.uid === uid) || {}).email || uid;
-const flagsOf = lic => lic && lic.length >= 12 ? parseInt(lic.substr(10, 2), 16) || 0 : 0;
-const featText = f => { const a = []; for (let i = 0; i < 8; i++) if (f & (1 << i)) a.push(featNames[i] || ('ฟีเจอร์ ' + (i + 1))); return a.join(', '); };
-
-// ---- feature names (settings/features)
-let featNames = ['', '', '', '', '', '', '', ''], lics = {};
-function namesShow() {
- if ($('#fNames').contains(document.activeElement)) return;
- $('#fNames').innerHTML = featNames.map((n, i) => `<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><b style="width:22px">${i + 1}</b><input data-n="${i}" value="${esc(n)}" placeholder="ยังไม่ใช้"></div>`).join('');
-}
-$('#fSave').onclick = async () => {
- const names = [...$('#fNames').querySelectorAll('input')].map(i => i.value.trim());
- try { await setDoc(doc(db, 'settings', 'features'), {names}); say('#fMsg', 'บันทึกแล้ว ✓', 'ok'); } catch (e) { say('#fMsg', 'บันทึกไม่ได้ (' + e.code + ')', 'err'); }
-};
-
-// ---- feature unlock = a new license for that gauge, signed here with the key file (never uploaded)
-let signKey = null, featFor = null;
-const b64u = a => btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-function openFeat(uid, chip) {
- const g = gauges.find(x => x.uid === uid && x.chip === chip); if (!g) return;
- const L = lics[chip], cur = flagsOf(L ? L.lic : g.lic);
- featFor = {uid, chip, g};
- $('#mT').textContent = 'ฟีเจอร์ของเกจ #' + g.ok;
- $('#mSub').textContent = emailOf(uid) + ' · ' + chipFmt(chip);
- $('#mFl').innerHTML = featNames.map((n, i) => `<label><input type="checkbox" data-b="${i}" ${cur & (1 << i) ? 'checked' : ''}><span>${i + 1}. ${esc(n || '(ยังไม่ตั้งชื่อ — ตั้งที่แท็บ ตั้งค่า)')}</span></label>`).join('');
- $('#mKey').classList.toggle('hide', !!signKey);
- say('#mMsg', ''); $('#modal').classList.remove('hide');
-}
-$('#mX').onclick = () => $('#modal').classList.add('hide');
-$('#mKeyIn').onchange = async e => {
- const f = e.target.files[0]; e.target.value = ''; if (!f) return;
- try {
-  const m = (await f.text()).match(/SIGN=([A-Za-z0-9+/=]+)/); if (!m) throw new Error('ไม่ใช่ไฟล์กุญแจ fr_master.key');
-  const blob = Uint8Array.from(atob(m[1]), c => c.charCodeAt(0)); if (blob.length !== 104) throw new Error('ไฟล์กุญแจไม่ถูกต้อง');
-  const x = blob.slice(8, 40), y = blob.slice(40, 72), d = blob.slice(72, 104);
-  if ('04' + [...x, ...y].map(v => v.toString(16).padStart(2, '0')).join('') !== FR_PUB) throw new Error('กุญแจนี้ไม่ตรงกับเกจ');
-  signKey = await crypto.subtle.importKey('jwk', {kty: 'EC', crv: 'P-256', x: b64u(x), y: b64u(y), d: b64u(d)}, {name: 'ECDSA', namedCurve: 'P-256'}, false, ['sign']);
-  $('#mKey').classList.add('hide'); say('#mMsg', 'โหลดกุญแจแล้ว ✓ (ใช้ได้จนปิดหน้านี้)', 'ok');
- } catch (err) { say('#mMsg', err.message || 'โหลดกุญแจไม่ได้', 'err'); }
-};
-$('#mGo').onclick = async () => {
- if (!featFor) return; if (!signKey) { say('#mMsg', 'เลือกไฟล์กุญแจก่อน', 'err'); return; }
- const {uid, chip, g} = featFor, serial = g.ok;
- if (!serial) { say('#mMsg', 'เกจนี้ไม่ใช่ของแท้ — เปิดฟีเจอร์ไม่ได้', 'err'); return; }
- let flags = 0; $('#mFl').querySelectorAll('input').forEach(i => { if (i.checked) flags |= 1 << (+i.dataset.b); });
- const l = new Uint8Array(88); l.set([70, 82, 76, 49], 0); l[4] = 1; l[5] = flags; l.set(hexB(chip), 8);
- const dv = new DataView(l.buffer), now = new Date();
- dv.setUint32(16, serial, true); dv.setUint32(20, now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate(), true);
- l.set(new Uint8Array(await crypto.subtle.sign({name: 'ECDSA', hash: 'SHA-256'}, signKey, l.slice(0, 24))), 24);
- const hex = [...l].map(v => v.toString(16).padStart(2, '0')).join('');
- if (await licCheck(hex, chip) !== serial) { say('#mMsg', 'ตรวจลายเซ็นไม่ผ่าน — ไม่ได้ส่ง', 'err'); return; }
- try { await setDoc(doc(db, 'users', uid, 'licenses', chip), {lic: hex, flags, serial, at: serverTimestamp()});
-  say('#mMsg', 'ส่งแล้ว ✓ ลูกค้าต่อ Wi-Fi เกจแล้วเปิดแอป ฟีเจอร์จะติดตั้งเอง', 'ok');
- } catch (e) { say('#mMsg', 'บันทึกไม่ได้ (' + e.code + ')', 'err'); }
-};
-
-// ---- releases: the files are on GitHub (fr-tune/fw-list.json), this says who gets which one
-let rels = [], files = [], kind = 'all';
-async function fileList() {
- try { const r = await fetch('https://brightonmaxview-cyber.github.io/fr-tune/fw-list.json?x=' + Date.now()); files = r.ok ? await r.json() : []; } catch (e) { files = []; }
- $('#uFile').innerHTML = files.length ? files.map((f, i) => `<option value="${i}">FW ${esc(f.ver)} · ${f.chip ? 'เฉพาะเกจ ' + esc(chipFmt(f.chip)) : 'ทุกเกจ'} · ${esc(f.date)} · ${esc(f.file)}</option>`).join('')
-                                      : '<option value="">ยังไม่มีไฟล์ — ทำที่คอมก่อน (frsec.ps1 pack แล้ว deploy)</option>';
- uFileChg();
-}
-function uFileChg() { const f = files[+$('#uFile').value]; if (f && f.chip) setKind('chip'); else pickGauges(); }
-$('#uFile').onchange = uFileChg;
-function setKind(k) {
- kind = k; $('#uKind').querySelectorAll('.kind').forEach(e => e.classList.toggle('on', e.dataset.k === k));
- $('#uSome').classList.toggle('hide', k !== 'some'); $('#uChip').classList.toggle('hide', k !== 'chip'); pickUsers(); pickGauges();
-}
-$('#uKind').onclick = e => { const k = e.target.closest('.kind'); if (k) setKind(k.dataset.k); };
-function pickUsers() {
- const keep = new Set([...$('#uUsers').querySelectorAll('input:checked')].map(i => i.value));
- $('#uUsers').innerHTML = users.length ? users.map(u => `<label><input type="checkbox" value="${u.uid}" ${keep.has(u.uid) ? 'checked' : ''}> ${esc(u.email || u.uid)}</label>`).join('') : '<div class="dim">ยังไม่มีลูกค้า</div>';
-}
-function pickGauges() {
- const f = files[+$('#uFile').value], keep = $('#uGauge').value, gs = gauges.filter(g => !f || !f.chip || g.chip === f.chip);
- $('#uGauge').innerHTML = gs.length ? gs.map(g => `<option value="${g.uid}|${g.chip}">#${g.ok || '-'} · ${esc(chipFmt(g.chip))} · ${esc(emailOf(g.uid))}</option>`).join('')
-  : '<option value="">' + (f && f.chip ? 'ยังไม่มีลูกค้าที่ผูกเกจ ' + esc(chipFmt(f.chip)) : 'ยังไม่มีเกจ') + '</option>';
- if (keep && gs.some(g => g.uid + '|' + g.chip === keep)) $('#uGauge').value = keep;
-}
-$('#uGo').onclick = async () => {
- const f = files[+$('#uFile').value]; if (!f) { say('#uMsg', 'เลือกไฟล์ก่อน', 'err'); return; }
- let audience = ['all'], chip = '', who = 'ทุกคน';
- if (kind === 'some') { audience = [...$('#uUsers').querySelectorAll('input:checked')].map(i => i.value); if (!audience.length) { say('#uMsg', 'ติ๊กเลือกลูกค้าอย่างน้อย 1 คน', 'err'); return; } who = audience.length + ' คน'; }
- if (kind === 'chip') { const v = $('#uGauge').value; if (!v) { say('#uMsg', 'เลือกเกจ', 'err'); return; } const p = v.split('|'); audience = [p[0]]; chip = p[1]; who = 'เกจ ' + chipFmt(chip); }
- if (f.chip && kind !== 'chip') { say('#uMsg', 'ไฟล์นี้ทำไว้สำหรับเกจเครื่องเดียว — เลือก "เกจเครื่องเดียว"', 'err'); return; }
- if (f.chip && f.chip !== chip) { say('#uMsg', 'ไฟล์นี้ทำไว้สำหรับเกจอีกเครื่อง', 'err'); return; }
- if (!confirm('ปล่อย FW ' + f.ver + ' ให้ ' + who + ' ?')) return;
- try { await addDoc(collection(db, 'releases'), {ver: f.ver, file: f.file, size: f.size || 0, notes: $('#uNotes').value.trim(), kind, audience, chip, createdAt: serverTimestamp(), active: true});
-  say('#uMsg', 'ปล่อยแล้ว ✓ ลูกค้าเห็นในแอป › ตั้งค่า › อัปเดตเกจ', 'ok'); $('#uNotes').value = '';
- } catch (e) { say('#uMsg', 'ไม่สำเร็จ (' + e.code + ')', 'err'); }
-};
-function relDraw() {
- const list = rels.slice().sort((a, b) => ms(b.createdAt) - ms(a.createdAt));
- $('#rels').innerHTML = list.length ? list.map(r => {
-  const who = r.kind === 'chip' ? '🔧 เกจ ' + esc(chipFmt(r.chip)) + ' · ' + esc(emailOf(r.audience[0])) : r.kind === 'some' ? '🧪 ' + r.audience.map(x => esc(emailOf(x))).join(', ') : '🌐 ทุกคน';
-  return `<div class="rel${r.active === false ? ' off' : ''}"><span class="v">FW ${esc(r.ver)}</span><div class="w"><div>${who}${r.active === false ? ' · <b class="warn">หยุดปล่อยแล้ว</b>' : ''}</div><div class="dim">${esc(r.notes || '')}${r.notes ? ' · ' : ''}${ago(r.createdAt)} · ${esc(r.file)}</div></div>
-   <button class="b s" data-act="${r.id}">${r.active === false ? 'ปล่อยอีกครั้ง' : 'หยุดปล่อย'}</button><button class="b s" data-del="${r.id}">ลบ</button></div>`;
- }).join('') : '<div class="empty">ยังไม่มี</div>';
-}
-$('#rels').onclick = async e => {
- const a = e.target.closest('[data-act]'), d = e.target.closest('[data-del]');
- try {
-  if (a) { const r = rels.find(x => x.id === a.dataset.act); await updateDoc(doc(db, 'releases', r.id), {active: r.active === false}); }
-  if (d && confirm('ลบรายการนี้?')) await deleteDoc(doc(db, 'releases', d.dataset.del));
- } catch (err) { alert('ไม่สำเร็จ ' + err.code); }
-};
-</script>
+<script type="module" src="admin.js"></script>
 </body>
 </html>
