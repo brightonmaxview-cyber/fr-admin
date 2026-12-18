@@ -4,7 +4,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getFirestore, collection, collectionGroup, onSnapshot, doc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, writeBatch,
-         query, orderBy, limitToLast, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+         query, where, orderBy, limitToLast, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const ADMIN_UID = '8PzbLQyABLM3t3PTbPBiadzQajC3';
 const app = initializeApp({apiKey: 'AIzaSyBeKr6IK9geMM11IB9GLbQ-r_D_KMdLhnA', authDomain: 'admin-feelracing.firebaseapp.com', projectId: 'admin-feelracing',
@@ -73,8 +73,19 @@ onAuthStateChanged(auth, u => {
  live(collection(db, 'releases'), s => { rels = s.docs.map(d => ({id: d.id, ...d.data()})); relDraw(); dash(); });
  live(collection(db, 'news'), s => { news = s.docs.map(d => ({id: d.id, ...d.data()})); newsList(); dash(); });
  live(collection(db, 'chats'), s => { chats = s.docs.map(d => ({uid: d.id, ...d.data()})); threads(); dash(); chatMarkRead(); });
+ // gauge check (who may use the app), gauge owners, group chat
+ live(collection(db, 'access'), s => { rulesOld = false; access = {}; s.docs.forEach(d => access[d.id] = d.data()); draw(); gmDraw(); }, rulesErr);
+ live(collection(db, 'chips'), s => { chips = {}; s.docs.forEach(d => chips[d.id] = d.data()); draw(); }, rulesErr);
+ live(collection(db, 'profiles'), s => { profs = {}; s.docs.forEach(d => profs[d.id] = d.data()); gmDraw(); gDraw(); }, rulesErr);
+ live(query(collection(db, 'group', 'main', 'messages'), orderBy('at'), limitToLast(200)), s => { gmsgs = s.docs.map(d => ({id: d.id, ...d.data({serverTimestamps: 'estimate'})})); gDraw(); gmDraw(); }, rulesErr);
  fileList();
 });
+let rulesOld = false;   // the rules in Firebase are older than this page (access / chips / profiles / group unknown)
+function rulesErr(e) {
+ console.warn(e); rulesOld = true;
+ const t = '<div class="empty err">อ่านข้อมูลไม่ได้ (' + esc(ERRC(e)) + ')<br><span class="dim">ต้องวางกฎความปลอดภัยชุดใหม่ (tools/firestore.rules) ใน Firebase ก่อน</span></div>';
+ ['#apList', '#gv'].forEach(id => { if ($(id)) $(id).innerHTML = t; });
+}
 function listErr(e) {
  $('#list').innerHTML = '<div class="empty err">อ่านข้อมูลไม่ได้ (' + esc(ERRC(e)) + ')<br><span class="dim">วางกฎความปลอดภัย (tools/firestore.rules) ใน Firebase แล้วหรือยัง?</span></div>';
 }
@@ -131,20 +142,21 @@ async function draw() {
  if (filter === 'feat') list = list.filter(u => (byUser[u.uid] || []).some(g => flagsOf((lics[g.chip] || g).lic)));
  if (q) list = list.filter(u => (u.email || '').toLowerCase().includes(q) || (u.name || '').toLowerCase().includes(q) || telOf(u.phone).includes(q.replace(/[^\d+]/g, '') || '#') ||
    (byUser[u.uid] || []).some(g => g.chip.includes(q) || String(g.serial) === q.replace('#', '')));
- pickUsers(); pickGauges(); relDraw(); chNewList(); dash();
+ pickUsers(); pickGauges(); relDraw(); chNewList(); dash(); apDraw();
  if (!list.length) { $('#list').innerHTML = '<div class="empty">' + (users.length ? 'ไม่พบลูกค้าที่ตรงกับที่ค้นหา' : 'ยังไม่มีลูกค้าสมัคร — ลูกค้าสมัครได้ในแอปตอนเปิดครั้งแรก') + '</div>'; return; }
  $('#list').innerHTML = list.map(u => {
   const gs = byUser[u.uid] || [];
   const ga = gs.length ? gs.map(g => { const L = lics[g.chip], fl = flagsOf(g.lic), pend = L && L.lic !== g.lic;
-   return `<span class="g${g.ok ? '' : ' bad'}">${g.ok ? '✓' : '⚠'} <b>#${g.ok || '-'}</b> · ${esc(chipFmt(g.chip))} · FW ${esc(g.fw || '-')}${g.ok ? '' : ' · ไม่ใช่เกจแท้'}${fl ? ' · ⭐ ' + esc(featText(fl)) : ''}${pend ? ' · <span class="warn">ฟีเจอร์รอติดตั้ง</span>' : ''}${g.ok ? `<button class="b s" data-feat="${esc(g.uid)}|${esc(g.chip)}">ฟีเจอร์</button>` : ''}</span>`; }).join('')
+   return `<span class="g${g.ok ? '' : ' bad'}">${g.ok ? '✓' : '⚠'} <b>#${g.ok || '-'}</b> · ${esc(chipFmt(g.chip))} · FW ${esc(g.fw || '-')}${g.ok ? '' : ' · ไม่ใช่เกจแท้'}${fl ? ' · ⭐ ' + esc(featText(fl)) : ''}${pend ? ' · <span class="warn">ฟีเจอร์รอติดตั้ง</span>' : ''}${g.ok ? `<button class="b s" data-feat="${esc(g.uid)}|${esc(g.chip)}">ฟีเจอร์</button>` : ''}<button class="b s" data-unlink="${esc(g.uid)}|${esc(g.chip)}">ปลดเกจ</button></span>`; }).join('')
                        : '<span class="dim">ยังไม่ได้ผูกเกจ</span>';
   const tel = telOf(u.phone);
   return `<div class="cu"><div class="top"><span class="dot${isOn(u) ? ' on' : ''}"></span><span class="em">${u.name ? esc(u.name) + ' <span class="dim">' + esc(u.email || '') + '</span>' : esc(u.email || u.uid)}</span>
    ${u.app === 'installed' ? '<span class="tag">ติดตั้งแอปแล้ว</span>' : u.app ? '<span class="tag">เปิดในเบราว์เซอร์</span>' : ''}
    ${tel ? `<a href="tel:${esc(tel)}">📞 ${esc(u.phone)}</a>` : ''}
+   ${accTag(u.uid, gs)}
    <span class="ls">${isOn(u) ? '<span class="ok">ออนไลน์</span>' : 'ล่าสุด ' + ago(u.lastSeen)} · สมัคร ${ago(u.createdAt)}</span></div>
    <div class="ga">${ga}</div>
-   <div class="act"><button class="b s" data-chat="${esc(u.uid)}">💬 แชท</button><button class="b s o" data-del="${esc(u.uid)}">ลบข้อมูลลูกค้า</button></div></div>`;
+   <div class="act">${isOk(u.uid) ? '' : `<button class="b r s" data-ap="${esc(u.uid)}">✓ อนุมัติให้ใช้แอป</button>`}<button class="b s" data-chat="${esc(u.uid)}">💬 แชท</button><button class="b s o" data-del="${esc(u.uid)}">ลบข้อมูลลูกค้า</button></div></div>`;
  }).join('');
 }
 setInterval(() => { if (users.length) draw(); }, 30000);
@@ -158,18 +170,123 @@ $('#list').onclick = e => {
 // The login itself stays (Firebase console > Authentication); signing in again makes a new empty profile.
 async function delCustomer(uid) {
  const em = emailOf(uid);
- if (!confirm('ลบข้อมูลลูกค้า ' + em + ' ?\n\nลบ: ข้อมูลลูกค้า เกจที่ผูก ฟีเจอร์ และแชททั้งหมด (กู้คืนไม่ได้)\nบัญชีล็อกอินยังอยู่ — ถ้าจะลบถาวรให้ลบที่ Firebase › Authentication ด้วย')) return;
+ if (!confirm('ลบข้อมูลลูกค้า ' + em + ' ?\n\nลบ: ข้อมูลลูกค้า เกจที่ผูก ฟีเจอร์ การอนุมัติ แชท และข้อความในแชทกลุ่ม (กู้คืนไม่ได้)\nบัญชีล็อกอินยังอยู่ — ถ้าจะลบถาวรให้ลบที่ Firebase › Authentication ด้วย')) return;
  if (prompt('พิมพ์คำว่า ลบ เพื่อยืนยัน') !== 'ลบ') return;
  try {
   const refs = [];
   for (const p of [['users', uid, 'gauges'], ['users', uid, 'licenses'], ['chats', uid, 'messages']])
    (await getDocs(collection(db, ...p))).forEach(d => refs.push(d.ref));
-  refs.push(doc(db, 'chats', uid), doc(db, 'users', uid));
+  try { (await getDocs(query(collection(db, 'group', 'main', 'messages'), where('uid', '==', uid)))).forEach(d => refs.push(d.ref)); } catch (e) {}
+  Object.keys(chips).filter(c => chips[c].uid === uid).forEach(c => refs.push(doc(db, 'chips', c)));
+  refs.push(doc(db, 'chats', uid), doc(db, 'users', uid), doc(db, 'access', uid), doc(db, 'profiles', uid));
   for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
   if (chatUid === uid) chatClose();
   alert('ลบข้อมูลของ ' + em + ' แล้ว');
  } catch (e) { alert('ลบไม่สำเร็จ (' + ERRC(e) + ')'); }
 }
+
+// ================================================================ gauge check: who may use the app
+// access/{uid} {ok, muted, chip, serial, note, at} - the customer's app stays locked until ok == true.
+// chips/{chip} {uid} - which account owns a gauge (claimed by the app when it sends a genuine gauge).
+let access = {}, chips = {};
+const isOk = uid => uid === ADMIN_UID || !!(access[uid] && access[uid].ok === true);
+const refused = uid => !!(access[uid] && access[uid].ok === false && access[uid].at);
+// waiting = not approved, not refused, and a genuine gauge was sent from the app
+const pendList = () => users.filter(u => !isOk(u.uid) && !refused(u.uid) && gauges.some(g => g.uid === u.uid && g.ok));
+function accTag(uid, gs) {
+ const a = access[uid];
+ if (uid === ADMIN_UID) return '<span class="tag ok">แอดมิน</span>';
+ if (isOk(uid)) return '<span class="tag ok">✓ อนุมัติแล้ว</span>' + (a.muted ? ' <span class="tag no">ปิดแชทกลุ่ม</span>' : '');
+ if (refused(uid)) return '<span class="tag no">ไม่อนุมัติ' + (a.note ? ': ' + esc(a.note) : '') + '</span>';
+ return (gs || []).some(g => g.ok) ? '<span class="tag wt">รออนุมัติ</span>' : '<span class="tag">ยังไม่ส่งรหัสเกจ</span>';
+}
+function apDraw() {
+ if (!$('#apList')) return;
+ if (rulesOld) { $('#apList').innerHTML = $('#apOk').innerHTML = '<div class="empty err">อ่านข้อมูลการอนุมัติไม่ได้<br><span class="dim">ต้องวางกฎความปลอดภัยชุดใหม่ (tools/firestore.rules) ใน Firebase ก่อน</span></div>'; return; }
+ const byUser = {}; for (const g of gauges) (byUser[g.uid] = byUser[g.uid] || []).push(g);
+ const pend = users.filter(u => u.uid !== ADMIN_UID && !isOk(u.uid))
+  .sort((x, y) => ((byUser[y.uid] || []).some(g => g.ok) - (byUser[x.uid] || []).some(g => g.ok)) || (refused(x.uid) - refused(y.uid)) || (ms(y.createdAt) - ms(x.createdAt)));
+ const okL = users.filter(u => u.uid !== ADMIN_UID && isOk(u.uid)).sort((a, b) => ms(access[b.uid].at) - ms(access[a.uid].at));
+ const gHtml = (uid, gs) => gs.length ? gs.map(g => {
+   const c = chips[g.chip], own = !c ? '<span class="warn">ยังไม่ยืนยันเจ้าของ (แอปเก่า)</span>' : c.uid === uid ? '<span class="ok">เจ้าของเกจนี้</span>' : '<span class="err">ผูกกับ ' + esc(nameOf(c.uid)) + '</span>';
+   return `<span class="g${g.ok ? '' : ' bad'}">${g.ok ? '✓ เกจแท้' : '⚠ ไม่ใช่เกจแท้'} <b>#${g.ok || '-'}</b> · ${esc(chipFmt(g.chip))} · FW ${esc(g.fw || '-')} · ${own} <button class="b s" data-unlink="${esc(uid)}|${esc(g.chip)}">ปลดเกจ</button></span>`; }).join('')
+  : '<span class="dim">ยังไม่ได้ส่งรหัสเกจ — ลูกค้ายังไม่ได้ต่อ Wi-Fi เกจในแอป</span>';
+ const row = (u, ok) => {
+  const gs = byUser[u.uid] || [], a = access[u.uid] || {}, tel = telOf(u.phone);
+  return `<div class="cu"><div class="top"><span class="dot${isOn(u) ? ' on' : ''}"></span><span class="em">${u.name ? esc(u.name) + ' <span class="dim">' + esc(u.email || '') + '</span>' : esc(u.email || u.uid)}</span>
+   ${tel ? `<a href="tel:${esc(tel)}">📞 ${esc(u.phone)}</a>` : '<span class="dim">ไม่มีเบอร์</span>'} ${accTag(u.uid, gs)}${ok && a.at ? ' <span class="dim">' + ago(a.at) + '</span>' : ''}
+   <span class="ls">สมัคร ${ago(u.createdAt)}</span></div>
+   <div class="ga">${gHtml(u.uid, gs)}</div>
+   <div class="act">${ok ? `<button class="b s" data-mute="${esc(u.uid)}">${a.muted ? 'เปิดแชทกลุ่มให้' : 'ปิดแชทกลุ่ม'}</button><button class="b s o" data-revoke="${esc(u.uid)}">ระงับการใช้แอป</button>`
+     : `<button class="b r s" data-ap="${esc(u.uid)}">✓ อนุมัติ</button>${refused(u.uid) ? '' : `<button class="b s o" data-rej="${esc(u.uid)}">ไม่อนุมัติ</button>`}`}<button class="b s" data-chat="${esc(u.uid)}">💬 แชท</button></div></div>`; };
+ $('#apN').textContent = pendList().length + ' รอ · ' + pend.length + ' ยังไม่ได้อนุมัติ'; $('#apOkN').textContent = okL.length + ' คน';
+ $('#apList').innerHTML = pend.length ? pend.map(u => row(u, false)).join('') : '<div class="empty">ไม่มีคำขอรออนุมัติ</div>';
+ $('#apOk').innerHTML = okL.length ? okL.map(u => row(u, true)).join('') : '<div class="empty">ยังไม่มีลูกค้าที่อนุมัติ</div>';
+}
+const RULES_HINT = '\nวางกฎความปลอดภัยชุดใหม่ (tools/firestore.rules) ใน Firebase แล้วหรือยัง?';
+async function accSet(uid, d) { try { await setDoc(doc(db, 'access', uid), {...d, at: serverTimestamp()}, {merge: true}); return true; } catch (e) { alert('บันทึกไม่สำเร็จ (' + ERRC(e) + ')' + RULES_HINT); return false; } }
+async function approve(uid) {
+ const g = gauges.find(x => x.uid === uid && x.ok);
+ if (!g && !confirm(nameOf(uid) + '\nยังไม่มีเกจแท้ในระบบ — อนุมัติให้ใช้แอปเลยไหม?\n(เช่น ร้านรู้จักตัวจริง แต่ลูกค้าต่อเกจไม่ได้)')) return;
+ await accSet(uid, {ok: true, muted: false, note: '', chip: g ? g.chip : '', serial: g ? g.ok : 0});
+}
+async function reject(uid) {
+ const note = prompt('ไม่อนุมัติ ' + nameOf(uid) + '\nเหตุผล (ลูกค้าจะเห็นในแอป — เว้นว่างได้)', ''); if (note === null) return;
+ await accSet(uid, {ok: false, note: note.trim().slice(0, 200)});
+}
+async function revoke(uid) {
+ const note = prompt('ระงับการใช้แอปของ ' + nameOf(uid) + ' ?\nแอปของลูกค้าจะล็อกทันที (อนุมัติใหม่ได้ภายหลัง)\nเหตุผล (ลูกค้าจะเห็น — เว้นว่างได้)', ''); if (note === null) return;
+ await accSet(uid, {ok: false, note: note.trim().slice(0, 200)});
+}
+async function mute(uid) { const m = !(access[uid] && access[uid].muted); if (confirm((m ? 'ปิด' : 'เปิด') + 'การส่งข้อความในแชทกลุ่มของ ' + nameOf(uid) + ' ?')) await accSet(uid, {muted: m}); }
+// gauge changed hands / customer changed account: free the gauge (the new owner's app claims it again)
+async function unlink(uid, chip) {
+ if (!confirm('ปลดเกจ ' + chipFmt(chip) + ' ออกจาก ' + nameOf(uid) + ' ?\nใช้ตอนเกจเปลี่ยนเจ้าของ หรือลูกค้าเปลี่ยนบัญชี — เจ้าของใหม่ต่อ Wi-Fi เกจในแอปแล้วส่งคำขอใหม่ได้')) return;
+ try { const b = writeBatch(db); b.delete(doc(db, 'chips', chip)); b.delete(doc(db, 'users', uid, 'gauges', chip)); await b.commit(); }
+ catch (e) { alert('ปลดเกจไม่สำเร็จ (' + ERRC(e) + ')' + RULES_HINT); }
+}
+
+// ================================================================ group chat (group/main/messages, profiles/{uid})
+let gmsgs = [], profs = {};
+function gDraw() {
+ const el = $('#gv'); if (!el) return;
+ if (!gmsgs.length) { el.innerHTML = '<div class="cday">ยังไม่มีข้อความในกลุ่ม — ทักทายสมาชิกได้เลย</div>'; return; }
+ const end = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+ let h = '', day = '';
+ for (const m of gmsgs) {
+  const d = new Date(ms(m.at) || Date.now()), ds = d.toLocaleDateString('th-TH', {day: 'numeric', month: 'short', year: '2-digit'}), adm = m.uid === ADMIN_UID;
+  if (ds !== day) { day = ds; h += '<div class="cday">' + esc(ds) + '</div>'; }
+  h += `<div class="cm ${adm ? 'a' : 'u'}">${adm ? '' : `<span class="nk">${esc(m.nick || 'สมาชิก')} <span class="dim" style="font-weight:400">${esc(nameOf(m.uid))}</span></span>`}${esc(m.text)}<small>${adm ? 'ร้าน · ' : ''}${d.toTimeString().slice(0, 5)}<button data-gdel="${esc(m.id)}">ลบ</button></small></div>`;
+ }
+ el.innerHTML = h; if (end || !gDraw.once) { el.scrollTop = el.scrollHeight; gDraw.once = 1; }
+}
+function gmDraw() {
+ const el = $('#gmList'); if (!el) return;
+ const cnt = {}; gmsgs.forEach(m => cnt[m.uid] = (cnt[m.uid] || 0) + 1);
+ const ids = Object.keys(profs).filter(u => u !== ADMIN_UID).sort((a, b) => (cnt[b] || 0) - (cnt[a] || 0));
+ $('#gmN').textContent = ids.length + ' คน';
+ el.innerHTML = ids.length ? ids.map(uid => { const p = profs[uid], a = access[uid] || {};
+  return `<div class="gmi"><div class="w"><b>${esc(p.nick || '-')}${a.muted ? ' <span class="tag no">ปิดแชท</span>' : ''}</b><span>${esc(nameOf(uid))}${p.bio ? ' · ' + esc(p.bio) : ''}</span></div><span class="dim" title="ข้อความล่าสุดในกลุ่ม">${cnt[uid] || 0}</span><button class="b s" data-mute="${esc(uid)}">${a.muted ? 'เปิดแชท' : 'ปิดแชท'}</button></div>`; }).join('')
+  : '<div class="empty">ยังไม่มีสมาชิกตั้งชื่อเล่น</div>';
+}
+async function gSend() {
+ const t = $('#gTx').value.trim(); if (!t) return;
+ const btn = $('#gGo'); btn.disabled = true;
+ try { await addDoc(collection(db, 'group', 'main', 'messages'), {uid: ADMIN_UID, nick: 'FEEL RACING', text: t.slice(0, 1000), at: serverTimestamp()}); $('#gTx').value = ''; say('#gMsg', ''); }
+ catch (e) { say('#gMsg', 'ส่งไม่สำเร็จ (' + ERRC(e) + ')', 'err'); }
+ btn.disabled = false; $('#gTx').focus();
+}
+async function gDel(id) { if (!confirm('ลบข้อความนี้ออกจากกลุ่ม?')) return; try { await deleteDoc(doc(db, 'group', 'main', 'messages', id)); } catch (e) { say('#gMsg', 'ลบไม่สำเร็จ (' + ERRC(e) + ')', 'err'); } }
+$('#gGo').onclick = gSend;
+$('#gTx').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); gSend(); } };
+document.addEventListener('click', e => {
+ const t = e.target.closest('[data-ap],[data-rej],[data-revoke],[data-mute],[data-unlink],[data-gdel]');
+ if (t) { const d = t.dataset;
+  if (d.ap) approve(d.ap); else if (d.rej) reject(d.rej); else if (d.revoke) revoke(d.revoke); else if (d.mute) mute(d.mute);
+  else if (d.unlink) { const [u, c] = d.unlink.split('|'); unlink(u, c); } else if (d.gdel) gDel(d.gdel);
+  return; }
+ const c = e.target.closest('#t-appr [data-chat]'); if (c) { tab('chat'); chatOpen(c.dataset.chat); }
+});
 
 // ================================================================ dashboard
 let news = [], chats = [];
@@ -181,7 +298,9 @@ function dash() {
  $('#dNew').textContent = users.filter(u => Date.now() - ms(u.createdAt) < 7 * 86400000).length;
  $('#dNews').textContent = news.filter(n => n.active).length;
  $('#chatBd').textContent = un.length; $('#chatBd').classList.toggle('hide', !un.length);
- document.title = (un.length ? '(' + un.length + ') ' : '') + 'FEEL RACING Admin';
+ const ap = pendList().length;
+ $('#dAp').textContent = ap; $('#apprBd').textContent = ap; $('#apprBd').classList.toggle('hide', !ap);
+ document.title = (un.length + ap ? '(' + (un.length + ap) + ') ' : '') + 'FEEL RACING Admin';
  const recent = chats.slice().sort((a, b) => ms(b.lastAt) - ms(a.lastAt)).slice(0, 6);
  $('#dChats').innerHTML = recent.length ? recent.map(c => `<div class="li" data-chat="${esc(c.uid)}"><span class="dot${unread(c) ? ' on' : ''}"></span><div class="w"><b>${esc(nameOf(c.uid))}</b> <span class="dim">${c.lastFrom === 'admin' ? 'ร้าน: ' : ''}${esc(c.lastText || '')}</span></div><span class="dim">${ago(c.lastAt)}</span></div>`).join('') : '<div class="empty">ยังไม่มีแชท</div>';
  $('#dOnL').innerHTML = on.length ? on.map(u => `<div class="li"><span class="dot on"></span><div class="w">${esc(nameOf(u.uid))}</div><span class="dim">${u.app === 'installed' ? 'แอป' : 'เบราว์เซอร์'}</span></div>`).join('') : '<div class="empty">ไม่มีใครออนไลน์ตอนนี้</div>';
@@ -197,7 +316,7 @@ $('#dChats').onclick = e => { const l = e.target.closest('[data-chat]'); if (l) 
 
 // ================================================================ chat
 let chatUid = '', chatUnsub = null, chatMsgs = [];
-const QR = ['สวัสดีครับ ร้าน FEEL RACING ยินดีให้บริการครับ', 'รับทราบครับ เดี๋ยวตรวจสอบให้นะครับ', 'ส่งอัปเดตให้แล้วครับ ต่อสาย USB กับคอม แล้วกด อัปเดตเกจ ในแอปได้เลย', 'เปิดฟีเจอร์ให้แล้วครับ ต่อ Wi-Fi เกจแล้วเปิดแอป ฟีเจอร์จะติดตั้งเอง'];
+const QR = ['สวัสดีครับ ร้าน FEEL RACING ยินดีให้บริการครับ', 'รับทราบครับ เดี๋ยวตรวจสอบให้นะครับ', 'อนุมัติบัญชีให้แล้วครับ เปิดแอปใช้งานได้ทุกเมนูเลย', 'มีอัปเดตใหม่ครับ ต่อเน็ตเปิดแอปก่อน แล้วต่อ Wi-Fi เกจ กด ตั้งค่า › อัปเดตผ่าน Wi-Fi', 'เปิดฟีเจอร์ให้แล้วครับ ต่อ Wi-Fi เกจแล้วเปิดแอป ฟีเจอร์จะติดตั้งเอง'];
 $('#qr').innerHTML = QR.map((t, i) => `<button class="b s" data-q="${i}">${esc(t.length > 28 ? t.slice(0, 26) + '…' : t)}</button>`).join('');
 $('#qr').onclick = e => { const b = e.target.closest('[data-q]'); if (b) { $('#chTx').value = QR[+b.dataset.q]; $('#chTx').focus(); } };
 function threads() {
