@@ -53,6 +53,26 @@ input:focus{outline:none;border-color:#5a5a66}
 .g.bad{border-color:#6a1d25;color:#ff9aa2}
 .empty{text-align:center;color:var(--dim);padding:30px 10px}
 .soon{text-align:center;color:var(--dim);padding:40px 10px;line-height:1.8}
+textarea,select{background:#0a0a0c;color:#fff;border:1px solid var(--line2);border-radius:9px;padding:9px 11px;font:inherit;font-size:14px;width:100%}
+textarea{min-height:64px;resize:vertical}
+.f{margin-bottom:12px}.f>label{display:block;font-size:13px;color:var(--dim);margin-bottom:5px;font-weight:700}
+.kinds{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.kind{border:1px solid var(--line2);border-radius:11px;padding:10px 12px;cursor:pointer;background:#0d0d10}
+.kind b{display:block;font-size:14px}.kind span{font-size:12px;color:var(--dim)}
+.kind.on{border-color:var(--red2);background:#1a0a0d}
+.picks{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px}
+.picks label{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;cursor:pointer;font-size:14px}
+.picks label:hover{background:#15151a}
+.picks input{width:18px;height:18px;accent-color:var(--red2)}
+.rel{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);background:#0b0b0e;border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.rel .v{font:800 18px "Bahnschrift","Segoe UI",sans-serif}.rel .w{flex:1;min-width:200px}.rel.off{opacity:.45}
+.g button{margin-left:6px}
+#modal{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px}
+#modal .card{width:100%;max-width:460px;margin:0}
+.fl{display:flex;flex-direction:column;gap:4px;margin:10px 0}
+.fl label{display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:9px;cursor:pointer}
+.fl input{width:18px;height:18px;accent-color:var(--red2)}
+.key{font-size:12px;padding:8px 10px;border-radius:9px;background:#0d0d10;border:1px dashed var(--line2);margin-top:8px}
 </style>
 </head>
 <body>
@@ -60,9 +80,9 @@ input:focus{outline:none;border-color:#5a5a66}
  <div class="brand"><i></i><b>FEEL <em>RACING</em></b><span>ADMIN</span></div>
  <nav id="nav" class="hide">
   <button class="on" data-t="cust">ลูกค้า</button>
-  <button data-t="up">อัปเดต<small>เร็ว ๆ นี้</small></button>
+  <button data-t="up">อัปเดต</button>
   <button data-t="chat">แชท<small>เร็ว ๆ นี้</small></button>
-  <button data-t="set">ตั้งค่า<small>เร็ว ๆ นี้</small></button>
+  <button data-t="set">ตั้งค่า</button>
  </nav>
  <div class="who hide" id="who"><span id="whoEm"></span><button class="b s" id="out">ออก</button></div>
 </header>
@@ -88,15 +108,46 @@ input:focus{outline:none;border-color:#5a5a66}
  </div>
  <div id="list"><div class="empty">กำลังโหลด...</div></div>
 </section>
-<section id="t-up" class="hide"><div class="card soon">ปล่อยอัปเดต: ทุกคน · ทดลองบางคน · เฉพาะเครื่อง · ฟีเจอร์พิเศษ<br><span class="dim">ขั้นต่อไป</span></div></section>
+<section id="t-up" class="hide">
+ <div class="card"><h2>ปล่อยอัปเดตใหม่</h2>
+  <div class="f"><label>1. ไฟล์อัปเดต <span class="dim" style="font-weight:400">(ทำที่คอม: build → tools\frsec.ps1 pack → deploy)</span></label><select id="uFile"><option>กำลังโหลดรายการไฟล์...</option></select></div>
+  <div class="f"><label>2. ส่งให้ใคร</label>
+   <div class="kinds" id="uKind">
+    <div class="kind on" data-k="all"><b>🌐 ทุกคน</b><span>เวอร์ชันใหม่สำหรับทุกเกจ</span></div>
+    <div class="kind" data-k="some"><b>🧪 ลูกค้าที่เลือก</b><span>ทดลองก่อน / ซื้อเพิ่ม</span></div>
+    <div class="kind" data-k="chip"><b>🔧 เกจเครื่องเดียว</b><span>แก้ปัญหาเฉพาะเครื่อง</span></div>
+   </div></div>
+  <div class="f hide" id="uSome"><label>เลือกลูกค้า</label><div class="picks" id="uUsers"></div></div>
+  <div class="f hide" id="uChip"><label>เลือกเกจ</label><select id="uGauge"></select></div>
+  <div class="f"><label>3. รายละเอียด (ลูกค้าเห็นข้อความนี้)</label><textarea id="uNotes" placeholder="เช่น เพิ่มหน้าเกจแบบใหม่ / แก้ค่า AFR เพี้ยน"></textarea></div>
+  <button class="b r" id="uGo">🚀 ปล่อยอัปเดต</button><div class="msg" id="uMsg"></div>
+ </div>
+ <div class="card"><h2>อัปเดตที่ปล่อยแล้ว</h2><div id="rels"><div class="empty">ยังไม่มี</div></div></div>
+ <div class="card"><h2>ฟีเจอร์พิเศษ (จ่ายเพิ่ม)</h2><div class="dim">ไปที่แท็บ <b>ลูกค้า</b> › กดปุ่ม <b>ฟีเจอร์</b> ที่เกจของลูกค้า › ติ๊กฟีเจอร์ › เซ็นด้วยไฟล์กุญแจ — ลูกค้าต่อ Wi-Fi เกจแล้วเปิดแอป ฟีเจอร์จะติดตั้งเอง (ไม่ต้องเสียบสาย)<br>ตั้งชื่อฟีเจอร์ได้ที่แท็บ <b>ตั้งค่า</b></div></div>
+</section>
 <section id="t-chat" class="hide"><div class="card soon">แชทกับลูกค้า<br><span class="dim">ขั้นต่อไป</span></div></section>
-<section id="t-set" class="hide"><div class="card soon">ช่องทางติดต่อ (Facebook · โทร · LINE) · ประกาศ<br><span class="dim">ขั้นต่อไป</span></div></section>
+<section id="t-set" class="hide">
+ <div class="card"><h2>ชื่อฟีเจอร์พิเศษ</h2>
+  <div class="dim" style="margin-bottom:8px">โปรแกรมในเกจรองรับ 8 ฟีเจอร์ (ช่อง 1–8) · ตั้งชื่อให้ตรงกับที่เขียนไว้ในโปรแกรม ลูกค้าจะเห็นชื่อนี้ในแอป</div>
+  <div id="fNames"></div>
+  <button class="b r" id="fSave" style="margin-top:10px">บันทึกชื่อฟีเจอร์</button><div class="msg" id="fMsg"></div>
+ </div>
+ <div class="card soon">ช่องทางติดต่อ (Facebook · โทร · LINE) · ประกาศ<br><span class="dim">ขั้นต่อไป</span></div>
+</section>
 </main>
-
+<div id="modal" class="hide"><div class="card">
+ <h2 id="mT">ฟีเจอร์ของเกจ</h2>
+ <div class="dim" id="mSub"></div>
+ <div class="fl" id="mFl"></div>
+ <div class="key" id="mKey">🔑 ต้องใช้ไฟล์กุญแจ <b>fr_master.key</b> (จาก USB / C:\Users\…\FR_KEYS) — ไฟล์ไม่ถูกส่งขึ้นเว็บ ใช้เซ็นในเครื่องนี้เท่านั้น
+  <div style="margin-top:6px"><input type="file" id="mKeyIn" accept=".key,.txt"></div></div>
+ <div style="display:flex;gap:8px;margin-top:12px"><button class="b r" id="mGo">✍ เซ็นและส่งให้ลูกค้า</button><button class="b" id="mX">ปิด</button></div>
+ <div class="msg" id="mMsg"></div>
+</div></div>
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { getFirestore, collection, collectionGroup, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { getFirestore, collection, collectionGroup, onSnapshot, doc, setDoc, addDoc, updateDoc, deleteDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 const ADMIN_UID = '8PzbLQyABLM3t3PTbPBiadzQajC3';
 const app = initializeApp({apiKey:"AIzaSyBeKr6IK9geMM11IB9GLbQ-r_D_KMdLhnA",authDomain:"admin-feelracing.firebaseapp.com",projectId:"admin-feelracing",storageBucket:"admin-feelracing.firebasestorage.app",messagingSenderId:"1002926383533",appId:"1:1002926383533:web:46b5906edac34263b0c124"});
@@ -155,6 +206,10 @@ onAuthStateChanged(auth, u => {
  unsub.push(onSnapshot(collection(db, 'users'), s => { users = s.docs.map(d => ({uid: d.id, ...d.data()})); draw(); }, e => listErr(e)));
  unsub.push(onSnapshot(collectionGroup(db, 'gauges'), s => {
   gauges = s.docs.map(d => ({chip: d.id, uid: d.ref.parent.parent.id, ...d.data()})); draw(); }, e => listErr(e)));
+ unsub.push(onSnapshot(collectionGroup(db, 'licenses'), s => { lics = {}; s.docs.forEach(d => lics[d.id] = {uid: d.ref.parent.parent.id, ...d.data()}); draw(); }, () => {}));
+ unsub.push(onSnapshot(doc(db, 'settings', 'features'), s => { const n = s.exists() ? (s.data().names || []) : []; featNames = [...Array(8)].map((_, i) => n[i] || ''); namesShow(); draw(); }, () => namesShow()));
+ unsub.push(onSnapshot(collection(db, 'releases'), s => { rels = s.docs.map(d => ({id: d.id, ...d.data()})); relDraw(); }, () => {}));
+ fileList();
 });
 function listErr(e) {
  $('#list').innerHTML = '<div class="empty err">อ่านข้อมูลไม่ได้ (' + esc(e.code) + ')<br><span class="dim">ยังไม่ได้วางกฎความปลอดภัย (firestore.rules) ใน Firebase หรือเปล่า?</span></div>';
@@ -202,10 +257,12 @@ async function draw() {
  if (filter === 'ng') list = list.filter(u => !(byUser[u.uid] || []).length);
  if (q) list = list.filter(u => (u.email || '').toLowerCase().includes(q) ||
    (byUser[u.uid] || []).some(g => g.chip.includes(q) || String(g.serial) === q.replace('#', '')));
+  pickUsers(); pickGauges(); relDraw();
  if (!list.length) { $('#list').innerHTML = '<div class="empty">' + (users.length ? 'ไม่พบลูกค้าที่ตรงกับที่ค้นหา' : 'ยังไม่มีลูกค้าสมัคร — ลูกค้าสมัครได้ในแอป › ตั้งค่า › บัญชีของฉัน') + '</div>'; return; }
  $('#list').innerHTML = list.map(u => {
   const gs = byUser[u.uid] || [];
-  const ga = gs.length ? gs.map(g => `<span class="g${g.ok ? '' : ' bad'}">${g.ok ? '✓' : '⚠'} <b>#${g.ok || '-'}</b> · ${esc(chipFmt(g.chip))} · FW ${esc(g.fw || '-')}${g.ok ? '' : ' · ไม่ใช่เกจแท้'}</span>`).join('')
+  const ga = gs.length ? gs.map(g => { const L = lics[g.chip], fl = flagsOf(g.lic), pend = L && L.lic !== g.lic;
+   return `<span class="g${g.ok ? '' : ' bad'}">${g.ok ? '✓' : '⚠'} <b>#${g.ok || '-'}</b> · ${esc(chipFmt(g.chip))} · FW ${esc(g.fw || '-')}${g.ok ? '' : ' · ไม่ใช่เกจแท้'}${fl ? ' · ⭐ ' + esc(featText(fl)) : ''}${pend ? ' · <span class="warn">ฟีเจอร์รอติดตั้ง</span>' : ''}${g.ok ? `<button class="b s" data-feat="${g.uid}|${g.chip}">ฟีเจอร์</button>` : ''}</span>`; }).join('')
                        : '<span class="dim">ยังไม่ได้ผูกเกจ</span>';
   return `<div class="cu"><div class="top"><span class="dot${isOn(u) ? ' on' : ''}"></span><span class="em">${esc(u.email || u.uid)}</span>
    ${u.app === 'installed' ? '<span class="tag">ติดตั้งแอปแล้ว</span>' : u.app ? '<span class="tag">เปิดในเบราว์เซอร์</span>' : ''}
@@ -214,6 +271,115 @@ async function draw() {
  }).join('');
 }
 setInterval(() => { if (users.length) draw(); }, 30000);
+$('#list').onclick = e => { const b = e.target.closest('[data-feat]'); if (b) { const [uid, chip] = b.dataset.feat.split('|'); openFeat(uid, chip); } };
+const emailOf = uid => (users.find(u => u.uid === uid) || {}).email || uid;
+const flagsOf = lic => lic && lic.length >= 12 ? parseInt(lic.substr(10, 2), 16) || 0 : 0;
+const featText = f => { const a = []; for (let i = 0; i < 8; i++) if (f & (1 << i)) a.push(featNames[i] || ('ฟีเจอร์ ' + (i + 1))); return a.join(', '); };
+
+// ---- feature names (settings/features)
+let featNames = ['', '', '', '', '', '', '', ''], lics = {};
+function namesShow() {
+ if ($('#fNames').contains(document.activeElement)) return;
+ $('#fNames').innerHTML = featNames.map((n, i) => `<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><b style="width:22px">${i + 1}</b><input data-n="${i}" value="${esc(n)}" placeholder="ยังไม่ใช้"></div>`).join('');
+}
+$('#fSave').onclick = async () => {
+ const names = [...$('#fNames').querySelectorAll('input')].map(i => i.value.trim());
+ try { await setDoc(doc(db, 'settings', 'features'), {names}); say('#fMsg', 'บันทึกแล้ว ✓', 'ok'); } catch (e) { say('#fMsg', 'บันทึกไม่ได้ (' + e.code + ')', 'err'); }
+};
+
+// ---- feature unlock = a new license for that gauge, signed here with the key file (never uploaded)
+let signKey = null, featFor = null;
+const b64u = a => btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+function openFeat(uid, chip) {
+ const g = gauges.find(x => x.uid === uid && x.chip === chip); if (!g) return;
+ const L = lics[chip], cur = flagsOf(L ? L.lic : g.lic);
+ featFor = {uid, chip, g};
+ $('#mT').textContent = 'ฟีเจอร์ของเกจ #' + g.ok;
+ $('#mSub').textContent = emailOf(uid) + ' · ' + chipFmt(chip);
+ $('#mFl').innerHTML = featNames.map((n, i) => `<label><input type="checkbox" data-b="${i}" ${cur & (1 << i) ? 'checked' : ''}><span>${i + 1}. ${esc(n || '(ยังไม่ตั้งชื่อ — ตั้งที่แท็บ ตั้งค่า)')}</span></label>`).join('');
+ $('#mKey').classList.toggle('hide', !!signKey);
+ say('#mMsg', ''); $('#modal').classList.remove('hide');
+}
+$('#mX').onclick = () => $('#modal').classList.add('hide');
+$('#mKeyIn').onchange = async e => {
+ const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+ try {
+  const m = (await f.text()).match(/SIGN=([A-Za-z0-9+/=]+)/); if (!m) throw new Error('ไม่ใช่ไฟล์กุญแจ fr_master.key');
+  const blob = Uint8Array.from(atob(m[1]), c => c.charCodeAt(0)); if (blob.length !== 104) throw new Error('ไฟล์กุญแจไม่ถูกต้อง');
+  const x = blob.slice(8, 40), y = blob.slice(40, 72), d = blob.slice(72, 104);
+  if ('04' + [...x, ...y].map(v => v.toString(16).padStart(2, '0')).join('') !== FR_PUB) throw new Error('กุญแจนี้ไม่ตรงกับเกจ');
+  signKey = await crypto.subtle.importKey('jwk', {kty: 'EC', crv: 'P-256', x: b64u(x), y: b64u(y), d: b64u(d)}, {name: 'ECDSA', namedCurve: 'P-256'}, false, ['sign']);
+  $('#mKey').classList.add('hide'); say('#mMsg', 'โหลดกุญแจแล้ว ✓ (ใช้ได้จนปิดหน้านี้)', 'ok');
+ } catch (err) { say('#mMsg', err.message || 'โหลดกุญแจไม่ได้', 'err'); }
+};
+$('#mGo').onclick = async () => {
+ if (!featFor) return; if (!signKey) { say('#mMsg', 'เลือกไฟล์กุญแจก่อน', 'err'); return; }
+ const {uid, chip, g} = featFor, serial = g.ok;
+ if (!serial) { say('#mMsg', 'เกจนี้ไม่ใช่ของแท้ — เปิดฟีเจอร์ไม่ได้', 'err'); return; }
+ let flags = 0; $('#mFl').querySelectorAll('input').forEach(i => { if (i.checked) flags |= 1 << (+i.dataset.b); });
+ const l = new Uint8Array(88); l.set([70, 82, 76, 49], 0); l[4] = 1; l[5] = flags; l.set(hexB(chip), 8);
+ const dv = new DataView(l.buffer), now = new Date();
+ dv.setUint32(16, serial, true); dv.setUint32(20, now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate(), true);
+ l.set(new Uint8Array(await crypto.subtle.sign({name: 'ECDSA', hash: 'SHA-256'}, signKey, l.slice(0, 24))), 24);
+ const hex = [...l].map(v => v.toString(16).padStart(2, '0')).join('');
+ if (await licCheck(hex, chip) !== serial) { say('#mMsg', 'ตรวจลายเซ็นไม่ผ่าน — ไม่ได้ส่ง', 'err'); return; }
+ try { await setDoc(doc(db, 'users', uid, 'licenses', chip), {lic: hex, flags, serial, at: serverTimestamp()});
+  say('#mMsg', 'ส่งแล้ว ✓ ลูกค้าต่อ Wi-Fi เกจแล้วเปิดแอป ฟีเจอร์จะติดตั้งเอง', 'ok');
+ } catch (e) { say('#mMsg', 'บันทึกไม่ได้ (' + e.code + ')', 'err'); }
+};
+
+// ---- releases: the files are on GitHub (fr-tune/fw-list.json), this says who gets which one
+let rels = [], files = [], kind = 'all';
+async function fileList() {
+ try { const r = await fetch('https://brightonmaxview-cyber.github.io/fr-tune/fw-list.json?x=' + Date.now()); files = r.ok ? await r.json() : []; } catch (e) { files = []; }
+ $('#uFile').innerHTML = files.length ? files.map((f, i) => `<option value="${i}">FW ${esc(f.ver)} · ${f.chip ? 'เฉพาะเกจ ' + esc(chipFmt(f.chip)) : 'ทุกเกจ'} · ${esc(f.date)} · ${esc(f.file)}</option>`).join('')
+                                      : '<option value="">ยังไม่มีไฟล์ — ทำที่คอมก่อน (frsec.ps1 pack แล้ว deploy)</option>';
+ uFileChg();
+}
+function uFileChg() { const f = files[+$('#uFile').value]; if (f && f.chip) setKind('chip'); else pickGauges(); }
+$('#uFile').onchange = uFileChg;
+function setKind(k) {
+ kind = k; $('#uKind').querySelectorAll('.kind').forEach(e => e.classList.toggle('on', e.dataset.k === k));
+ $('#uSome').classList.toggle('hide', k !== 'some'); $('#uChip').classList.toggle('hide', k !== 'chip'); pickUsers(); pickGauges();
+}
+$('#uKind').onclick = e => { const k = e.target.closest('.kind'); if (k) setKind(k.dataset.k); };
+function pickUsers() {
+ const keep = new Set([...$('#uUsers').querySelectorAll('input:checked')].map(i => i.value));
+ $('#uUsers').innerHTML = users.length ? users.map(u => `<label><input type="checkbox" value="${u.uid}" ${keep.has(u.uid) ? 'checked' : ''}> ${esc(u.email || u.uid)}</label>`).join('') : '<div class="dim">ยังไม่มีลูกค้า</div>';
+}
+function pickGauges() {
+ const f = files[+$('#uFile').value], keep = $('#uGauge').value, gs = gauges.filter(g => !f || !f.chip || g.chip === f.chip);
+ $('#uGauge').innerHTML = gs.length ? gs.map(g => `<option value="${g.uid}|${g.chip}">#${g.ok || '-'} · ${esc(chipFmt(g.chip))} · ${esc(emailOf(g.uid))}</option>`).join('')
+  : '<option value="">' + (f && f.chip ? 'ยังไม่มีลูกค้าที่ผูกเกจ ' + esc(chipFmt(f.chip)) : 'ยังไม่มีเกจ') + '</option>';
+ if (keep && gs.some(g => g.uid + '|' + g.chip === keep)) $('#uGauge').value = keep;
+}
+$('#uGo').onclick = async () => {
+ const f = files[+$('#uFile').value]; if (!f) { say('#uMsg', 'เลือกไฟล์ก่อน', 'err'); return; }
+ let audience = ['all'], chip = '', who = 'ทุกคน';
+ if (kind === 'some') { audience = [...$('#uUsers').querySelectorAll('input:checked')].map(i => i.value); if (!audience.length) { say('#uMsg', 'ติ๊กเลือกลูกค้าอย่างน้อย 1 คน', 'err'); return; } who = audience.length + ' คน'; }
+ if (kind === 'chip') { const v = $('#uGauge').value; if (!v) { say('#uMsg', 'เลือกเกจ', 'err'); return; } const p = v.split('|'); audience = [p[0]]; chip = p[1]; who = 'เกจ ' + chipFmt(chip); }
+ if (f.chip && kind !== 'chip') { say('#uMsg', 'ไฟล์นี้ทำไว้สำหรับเกจเครื่องเดียว — เลือก "เกจเครื่องเดียว"', 'err'); return; }
+ if (f.chip && f.chip !== chip) { say('#uMsg', 'ไฟล์นี้ทำไว้สำหรับเกจอีกเครื่อง', 'err'); return; }
+ if (!confirm('ปล่อย FW ' + f.ver + ' ให้ ' + who + ' ?')) return;
+ try { await addDoc(collection(db, 'releases'), {ver: f.ver, file: f.file, size: f.size || 0, notes: $('#uNotes').value.trim(), kind, audience, chip, createdAt: serverTimestamp(), active: true});
+  say('#uMsg', 'ปล่อยแล้ว ✓ ลูกค้าเห็นในแอป › ตั้งค่า › อัปเดตเกจ', 'ok'); $('#uNotes').value = '';
+ } catch (e) { say('#uMsg', 'ไม่สำเร็จ (' + e.code + ')', 'err'); }
+};
+function relDraw() {
+ const list = rels.slice().sort((a, b) => ms(b.createdAt) - ms(a.createdAt));
+ $('#rels').innerHTML = list.length ? list.map(r => {
+  const who = r.kind === 'chip' ? '🔧 เกจ ' + esc(chipFmt(r.chip)) + ' · ' + esc(emailOf(r.audience[0])) : r.kind === 'some' ? '🧪 ' + r.audience.map(x => esc(emailOf(x))).join(', ') : '🌐 ทุกคน';
+  return `<div class="rel${r.active === false ? ' off' : ''}"><span class="v">FW ${esc(r.ver)}</span><div class="w"><div>${who}${r.active === false ? ' · <b class="warn">หยุดปล่อยแล้ว</b>' : ''}</div><div class="dim">${esc(r.notes || '')}${r.notes ? ' · ' : ''}${ago(r.createdAt)} · ${esc(r.file)}</div></div>
+   <button class="b s" data-act="${r.id}">${r.active === false ? 'ปล่อยอีกครั้ง' : 'หยุดปล่อย'}</button><button class="b s" data-del="${r.id}">ลบ</button></div>`;
+ }).join('') : '<div class="empty">ยังไม่มี</div>';
+}
+$('#rels').onclick = async e => {
+ const a = e.target.closest('[data-act]'), d = e.target.closest('[data-del]');
+ try {
+  if (a) { const r = rels.find(x => x.id === a.dataset.act); await updateDoc(doc(db, 'releases', r.id), {active: r.active === false}); }
+  if (d && confirm('ลบรายการนี้?')) await deleteDoc(doc(db, 'releases', d.dataset.del));
+ } catch (err) { alert('ไม่สำเร็จ ' + err.code); }
+};
 </script>
 </body>
 </html>
