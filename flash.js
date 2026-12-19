@@ -5,7 +5,7 @@ const zz = t => new Promise(r => setTimeout(r, t));
 const u32 = (...a) => { const b = new Uint8Array(a.length * 4), v = new DataView(b.buffer); a.forEach((x, i) => v.setUint32(i * 4, x >>> 0, true)); return b; };
 const hex = a => [...a].map(v => v.toString(16).padStart(2, '0')).join('');
 const BLK = 0x400;                                   // ROM loader block
-const OP = {BEGIN: 0x10, DATA: 0x11, SYNC: 0x08, READ_REG: 0x0A, SPI_PARAMS: 0x0B, SPI_ATTACH: 0x0D, READ_FLASH: 0x0E, BAUD: 0x0F, MD5: 0x13};
+const OP = {BEGIN: 0x02, DATA: 0x03, SYNC: 0x08, READ_REG: 0x0A, SPI_PARAMS: 0x0B, SPI_ATTACH: 0x0D, READ_FLASH: 0x0E, BAUD: 0x0F, MD5: 0x13};
 
 // ---------------------------------------------------------------- md5 (the ROM reports flash contents as md5)
 const MS = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21], MK = [...Array(64)].map((_, i) => Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) >>> 0);
@@ -28,7 +28,6 @@ export function md5(d) {
  }
  return hex(new Uint8Array(h.buffer));
 }
-const deflate = async d => new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
 
 export class Esp {
  constructor(port) { this.p = port; this.on = false; this.frames = []; this.lines = []; this.wake = null; this.chip = ''; }
@@ -128,19 +127,24 @@ export class Esp {
   }
   return 115200;
  }
- // one part: erase + compressed write + md5 of what is really in the flash
+ // one part: erase + write + md5 of what is really in the flash. Plain blocks, NOT the compressed commands (0x10 / 0x11):
+ // the ROM then writes its whole 32 KB unpack buffer, so garbage lands behind every part (seen on a real board)
  async write(ofs, data, prog) {
   const d = new Uint8Array((data.length + 3) & ~3).fill(0xFF); d.set(data);
-  const z = await deflate(d), n = Math.ceil(z.length / BLK);
+  const n = Math.ceil(d.length / BLK);
   prog(0, 'erase');
-  await this.cmd(OP.BEGIN, u32(Math.ceil(d.length / BLK) * BLK, n, BLK, ofs), {ms: 10000 + d.length / 1e6 * 40000});
+  await this.cmd(OP.BEGIN, u32(d.length, n, BLK, ofs), {ms: 10000 + d.length / 1e6 * 40000});
   for (let i = 0; i < n; i++) {
-   const b = z.subarray(i * BLK, (i + 1) * BLK), pk = new Uint8Array(16 + b.length); pk.set(u32(b.length, i, 0, 0)); pk.set(b, 16);
+   const b = new Uint8Array(BLK).fill(0xFF), pk = new Uint8Array(16 + BLK); b.set(d.subarray(i * BLK, (i + 1) * BLK)); pk.set(u32(BLK, i, 0, 0)); pk.set(b, 16);
    let chk = 0xEF; for (const c of b) chk ^= c;
    await this.cmd(OP.DATA, pk, {chk, ms: 15000});
    if (!(i & 7) || i === n - 1) prog((i + 1) / n, 'write');
   }
   prog(1, 'check');
+  await this.check(ofs, d);
+ }
+ async check(ofs, data) {
+  const d = new Uint8Array((data.length + 3) & ~3).fill(0xFF); d.set(data);
   if (await this.flashMd5(ofs, d.length) !== md5(d)) throw new Error('ข้อมูลในชิปไม่ตรงกับไฟล์ (ตำแหน่ง ' + ofs.toString(16) + ') — ลองใหม่ หรือเปลี่ยนสาย USB');
  }
  // ---- run the program and ask who it is:  FRID <chip> <fw> <sha256> <lic> <img> <serial> <features>
