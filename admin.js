@@ -5,8 +5,8 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getFirestore, collection, collectionGroup, onSnapshot, doc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, writeBatch,
          query, where, orderBy, limitToLast, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-import { licCheck, flagsOf, loadKey, lockKey, keyReady, onKey, makeLic, toHex } from './keys.js?v=60';
-import * as fac from './factory.js?v=60';
+import { licCheck, flagsOf, loadKey, lockKey, keyReady, onKey, makeLic, toHex } from './keys.js?v=61';
+import * as fac from './factory.js?v=61';
 const ADMIN_UID = '8PzbLQyABLM3t3PTbPBiadzQajC3';
 const app = initializeApp({apiKey: 'AIzaSyBeKr6IK9geMM11IB9GLbQ-r_D_KMdLhnA', authDomain: 'admin-feelracing.firebaseapp.com', projectId: 'admin-feelracing',
   storageBucket: 'admin-feelracing.firebasestorage.app', messagingSenderId: '1002926383533', appId: '1:1002926383533:web:46b5906edac34263b0c124'});
