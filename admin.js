@@ -5,7 +5,8 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getFirestore, collection, collectionGroup, onSnapshot, doc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, writeBatch,
          query, where, orderBy, limitToLast, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-
+import { licCheck, flagsOf, loadKey, lockKey, keyReady, onKey, makeLic, toHex } from './keys.js?v=60';
+import * as fac from './factory.js?v=60';
 const ADMIN_UID = '8PzbLQyABLM3t3PTbPBiadzQajC3';
 const app = initializeApp({apiKey: 'AIzaSyBeKr6IK9geMM11IB9GLbQ-r_D_KMdLhnA', authDomain: 'admin-feelracing.firebaseapp.com', projectId: 'admin-feelracing',
   storageBucket: 'admin-feelracing.firebasestorage.app', messagingSenderId: '1002926383533', appId: '1:1002926383533:web:46b5906edac34263b0c124'});
@@ -17,27 +18,6 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '
 const say = (id, t, c) => { const e = $(id); e.textContent = t; e.className = 'msg ' + (c || ''); };
 const ms = t => t && t.toMillis ? t.toMillis() : (t instanceof Date ? t.getTime() : 0);
 const ERRC = e => (e && e.code) || 'error';
-
-// ---- gauge license check (same key as the gauge + the app)
-const FR_PUB = '042f34cbdb1a5d6b5a43068b7cd05433879c44dff50c49c688d4545e38dc4465064513bb1b2d2e7297a241437fc6fd0cbaae16d4078ca572836b470f474f636361';
-const hexB = h => new Uint8Array((String(h).match(/../g) || []).map(x => parseInt(x, 16)));
-const licCache = {};
-async function licCheck(lic, id) {
- if (!lic || !/^[0-9a-f]{176}$/.test(lic)) return 0;
- if (licCache[lic + id] !== undefined) return licCache[lic + id];
- let r = 0;
- try {
-  const b = hexB(lic);
-  if (String.fromCharCode(...b.slice(0, 4)) === 'FRL1') {
-   const mac = [...b.slice(8, 14)].map(x => x.toString(16).padStart(2, '0')).join('');
-   if (mac === id) {
-    const k = await crypto.subtle.importKey('raw', hexB(FR_PUB), {name: 'ECDSA', namedCurve: 'P-256'}, false, ['verify']);
-    if (await crypto.subtle.verify({name: 'ECDSA', hash: 'SHA-256'}, k, b.slice(24, 88), b.slice(0, 24))) r = new DataView(b.buffer).getUint32(16, true);
-   }
-  }
- } catch (e) {}
- return licCache[lic + id] = r;
-}
 
 // ================================================================ login
 const ERR = {'auth/invalid-credential': 'อีเมลหรือรหัสผ่านไม่ถูกต้อง', 'auth/too-many-requests': 'ลองผิดหลายครั้ง — รอสักครู่', 'auth/network-request-failed': 'ไม่มีอินเทอร์เน็ต', 'auth/invalid-email': 'อีเมลไม่ถูกต้อง'};
@@ -58,10 +38,10 @@ onAuthStateChanged(auth, u => {
  unsub.forEach(f => f()); unsub = []; chatClose();
  const ok = u && u.uid === ADMIN_UID;
  if (u && !ok) { say('#lmsg', 'บัญชีนี้ไม่ใช่แอดมิน', 'err'); signOut(auth); return; }
- $('#login').classList.toggle('hide', !!ok);
+ $('#login').classList.toggle('hide', !!ok); document.body.classList.toggle('in', !!ok);
  $('#nav').classList.toggle('hide', !ok); $('#who').classList.toggle('hide', !ok);
  $$('section').forEach(s => s.classList.add('hide'));
- if (!ok) return;
+ if (!ok) { lockKey(); fac.signOutFac(); return; }
  $('#whoEm').textContent = u.email;
  tab(location.hash.slice(1) || 'dash');
  const live = (ref, fn, err) => unsub.push(onSnapshot(ref, fn, err || (e => console.warn(e))));
@@ -78,6 +58,7 @@ onAuthStateChanged(auth, u => {
  live(collection(db, 'chips'), s => { chips = {}; s.docs.forEach(d => chips[d.id] = d.data()); draw(); }, rulesErr);
  live(collection(db, 'profiles'), s => { profs = {}; s.docs.forEach(d => profs[d.id] = d.data()); gmDraw(); gDraw(); }, rulesErr);
  live(query(collection(db, 'group', 'main', 'messages'), orderBy('at'), limitToLast(200)), s => { gmsgs = s.docs.map(d => ({id: d.id, ...d.data({serverTimestamps: 'estimate'})})); gDraw(); gmDraw(); }, rulesErr);
+ live(collection(db, 'units'), s => { fac.setUnits(s); apDraw(); }, fac.unitsErr);   // every gauge the shop made + its key
  fileList();
 });
 let rulesOld = false;   // the rules in Firebase are older than this page (access / chips / profiles / group unknown)
@@ -97,6 +78,8 @@ function tab(t) {
  $$('section').forEach(s => s.classList.toggle('hide', s.id !== 't-' + t));
  history.replaceState(null, '', '#' + t);
  if (t === 'chat') chatMarkRead();
+ const b = $('nav button.on'); if (b && b.scrollIntoView) b.scrollIntoView({block: 'nearest', inline: 'center'});
+ scrollTo(0, 0);
 }
 $('#nav').onclick = e => { const b = e.target.closest('button'); if (b) tab(b.dataset.t); };
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if (g) tab(g.dataset.go); });
@@ -118,7 +101,6 @@ const chipFmt = c => String(c || '').toUpperCase().replace(/^(.{4})(.{4})(.{4})$
 const userOf = uid => users.find(u => u.uid === uid) || {};
 const emailOf = uid => userOf(uid).email || (chats.find(c => c.uid === uid) || {}).email || uid;
 const nameOf = uid => { const u = userOf(uid); return u.name ? u.name + ' · ' + (u.email || '') : emailOf(uid); };
-const flagsOf = lic => lic && lic.length >= 12 ? parseInt(lic.substr(10, 2), 16) || 0 : 0;
 const featText = f => { const a = []; for (let i = 0; i < 8; i++) if (f & (1 << i)) a.push(featNames[i] || ('ฟีเจอร์ ' + (i + 1))); return a.join(', '); };
 const telOf = p => String(p || '').replace(/[^\d+]/g, '');
 $('#flt').onclick = e => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.f; $('#flt').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); draw(); };
@@ -142,7 +124,7 @@ async function draw() {
  if (filter === 'feat') list = list.filter(u => (byUser[u.uid] || []).some(g => flagsOf((lics[g.chip] || g).lic)));
  if (q) list = list.filter(u => (u.email || '').toLowerCase().includes(q) || (u.name || '').toLowerCase().includes(q) || telOf(u.phone).includes(q.replace(/[^\d+]/g, '') || '#') ||
    (byUser[u.uid] || []).some(g => g.chip.includes(q) || String(g.serial) === q.replace('#', '')));
- pickUsers(); pickGauges(); relDraw(); chNewList(); dash(); apDraw();
+ pickUsers(); pickGauges(); relDraw(); chNewList(); dash(); apDraw(); fac.draw();
  if (!list.length) { $('#list').innerHTML = '<div class="empty">' + (users.length ? 'ไม่พบลูกค้าที่ตรงกับที่ค้นหา' : 'ยังไม่มีลูกค้าสมัคร — ลูกค้าสมัครได้ในแอปตอนเปิดครั้งแรก') + '</div>'; return; }
  $('#list').innerHTML = list.map(u => {
   const gs = byUser[u.uid] || [];
@@ -209,8 +191,10 @@ function apDraw() {
  const okL = users.filter(u => u.uid !== ADMIN_UID && isOk(u.uid)).sort((a, b) => ms(access[b.uid].at) - ms(access[a.uid].at));
  const gHtml = (uid, gs) => gs.length ? gs.map(g => {
    const c = chips[g.chip], own = !c ? '<span class="warn">ยังไม่ยืนยันเจ้าของ (แอปเก่า)</span>' : c.uid === uid ? '<span class="ok">เจ้าของเกจนี้</span>' : '<span class="err">ผูกกับ ' + esc(nameOf(c.uid)) + '</span>';
-   return `<span class="g${g.ok ? '' : ' bad'}">${g.ok ? '✓ เกจแท้' : '⚠ ไม่ใช่เกจแท้'} <b>#${g.ok || '-'}</b> · ${esc(chipFmt(g.chip))} · FW ${esc(g.fw || '-')} · ${own} <button class="b s" data-unlink="${esc(uid)}|${esc(g.chip)}">ปลดเกจ</button></span>`; }).join('')
+   return `<span class="g${g.ok ? '' : ' bad'}">${g.ok ? '✓ เกจแท้' : '⚠ ไม่ใช่เกจแท้'} <b>#${g.ok || '-'}</b> · ${esc(chipFmt(g.chip))} · FW ${esc(g.fw || '-')} · ${own}${regOf(uid, g)} <button class="b s" data-unlink="${esc(uid)}|${esc(g.chip)}">ปลดเกจ</button></span>`; }).join('')
   : '<span class="dim">ยังไม่ได้ส่งรหัสเกจ — ลูกค้ายังไม่ได้ต่อ Wi-Fi เกจในแอป</span>';
+ const regOf = (uid, g) => { const r = fac.unitOf(g.chip); if (!fac.unitsReady() || !g.ok) return ''; if (!r) return ' · <span class="dim">ไม่อยู่ในทะเบียน</span>';
+  return r.status === 'dead' ? ' · <span class="err">ทะเบียน: เลิกใช้ / เสีย</span>' : r.buyer || r.phone ? ' · <span class="ok">ทะเบียน: ขายให้ ' + esc([r.buyer, r.phone].filter(Boolean).join(' ')) + '</span>' : ' · <span class="warn">ทะเบียน: ยังไม่ได้บันทึกการขาย</span>'; };
  const row = (u, ok) => {
   const gs = byUser[u.uid] || [], a = access[u.uid] || {}, tel = telOf(u.phone);
   return `<div class="cu"><div class="top"><span class="dot${isOn(u) ? ' on' : ''}"></span><span class="em">${u.name ? esc(u.name) + ' <span class="dim">' + esc(u.email || '') + '</span>' : esc(u.email || u.uid)}</span>
@@ -503,45 +487,35 @@ $('#fSave').onclick = async () => {
 };
 
 // ================================================================ feature unlock = a new license for that gauge, signed here with the key file (never uploaded)
-let signKey = null, featFor = null;
-const b64u = a => btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+let featFor = null;
 function openFeat(uid, chip) {
  const g = gauges.find(x => x.uid === uid && x.chip === chip); if (!g) return;
  const L = lics[chip], cur = flagsOf(L ? L.lic : g.lic);
  featFor = {uid, chip, g};
  $('#mT').textContent = 'ฟีเจอร์ของเกจ #' + g.ok;
  $('#mSub').textContent = emailOf(uid) + ' · ' + chipFmt(chip);
- $('#mFl').innerHTML = featNames.map((n, i) => `<label><input type="checkbox" data-b="${i}" ${cur & (1 << i) ? 'checked' : ''}><span>${i + 1}. ${esc(n || '(ยังไม่ตั้งชื่อ — ตั้งที่แท็บ ตั้งค่า)')}</span></label>`).join('');
- $('#mKey').classList.toggle('hide', !!signKey);
+ $('#mFl').innerHTML = featNames.map((n, i) => `<label><input type="checkbox" data-b="${i}" ${cur & (1 << i) ? 'checked' : ''}><span>${i + 1}. ${esc(n || '(ยังไม่ตั้งชื่อ — ตั้งที่แท็บ ฟีเจอร์พิเศษ)')}</span></label>`).join('');
+ $('#mKey').classList.toggle('hide', keyReady());
  say('#mMsg', ''); $('#modal').classList.remove('hide');
 }
 $('#mX').onclick = () => $('#modal').classList.add('hide');
 $('#modal').onclick = e => { if (e.target.id === 'modal') $('#modal').classList.add('hide'); };
-$('#mKeyIn').onchange = async e => {
+// master key: one hidden file input, opened by every [data-mk] button; loaded = the button locks it again
+$('#mkIn').onchange = async e => {
  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
- try {
-  if (f.size > 4096) throw new Error('ไม่ใช่ไฟล์กุญแจ fr_master.key');
-  const m = (await f.text()).match(/SIGN=([A-Za-z0-9+/=]+)/); if (!m) throw new Error('ไม่ใช่ไฟล์กุญแจ fr_master.key');
-  const blob = Uint8Array.from(atob(m[1]), c => c.charCodeAt(0)); if (blob.length !== 104) throw new Error('ไฟล์กุญแจไม่ถูกต้อง');
-  const x = blob.slice(8, 40), y = blob.slice(40, 72), d = blob.slice(72, 104);
-  if ('04' + [...x, ...y].map(v => v.toString(16).padStart(2, '0')).join('') !== FR_PUB) throw new Error('กุญแจนี้ไม่ตรงกับเกจ');
-  signKey = await crypto.subtle.importKey('jwk', {kty: 'EC', crv: 'P-256', x: b64u(x), y: b64u(y), d: b64u(d)}, {name: 'ECDSA', namedCurve: 'P-256'}, false, ['sign']);
-  blob.fill(0); d.fill(0);
-  $('#mKey').classList.add('hide'); say('#mMsg', 'โหลดกุญแจแล้ว ✓ (ใช้ได้จนปิดหน้านี้)', 'ok');
- } catch (err) { say('#mMsg', err.message || 'โหลดกุญแจไม่ได้', 'err'); }
+ try { await loadKey(f); } catch (err) { alert(err.message || 'โหลดกุญแจไม่ได้'); }
 };
-$('#mGo').onclick = async () => {
- if (!featFor) return; if (!signKey) { say('#mMsg', 'เลือกไฟล์กุญแจก่อน', 'err'); return; }
+document.addEventListener('click', e => { const b = e.target.closest('[data-mk]'); if (b && !b.disabled) { if (keyReady()) lockKey(); else $('#mkIn').click(); } });
+onKey(on => {
+ $('#keyB').textContent = on ? '🔓 กุญแจพร้อม' : '🔒 กุญแจหลัก'; $('#keyB').classList.toggle('on', on); $('#mKey').classList.toggle('hide', on);
+ $('#secK').innerHTML = on ? '<span class="ok">✓ กุญแจอยู่ในหน่วยความจำ — ล็อกเองเมื่อไม่ได้ใช้ 30 นาที</span>' : '<span class="dim">ยังไม่ได้ใส่กุญแจ</span>';
+});$('#mGo').onclick = async () => {
+ if (!featFor) return; if (!keyReady()) { say('#mMsg', 'ใส่กุญแจหลักก่อน', 'err'); return; }
  const {uid, chip, g} = featFor, serial = g.ok;
  if (!serial) { say('#mMsg', 'เกจนี้ไม่ใช่ของแท้ — เปิดฟีเจอร์ไม่ได้', 'err'); return; }
- let flags = 0; $('#mFl').querySelectorAll('input').forEach(i => { if (i.checked) flags |= 1 << (+i.dataset.b); });
- const l = new Uint8Array(88); l.set([70, 82, 76, 49], 0); l[4] = 1; l[5] = flags; l.set(hexB(chip), 8);
- const dv = new DataView(l.buffer), now = new Date();
- dv.setUint32(16, serial, true); dv.setUint32(20, now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate(), true);
- l.set(new Uint8Array(await crypto.subtle.sign({name: 'ECDSA', hash: 'SHA-256'}, signKey, l.slice(0, 24))), 24);
- const hex = [...l].map(v => v.toString(16).padStart(2, '0')).join('');
- if (await licCheck(hex, chip) !== serial) { say('#mMsg', 'ตรวจลายเซ็นไม่ผ่าน — ไม่ได้ส่ง', 'err'); return; }
- try { await setDoc(doc(db, 'users', uid, 'licenses', chip), {lic: hex, flags, serial, at: serverTimestamp()});
+ let flags = 0, hex; $('#mFl').querySelectorAll('input').forEach(i => { if (i.checked) flags |= 1 << (+i.dataset.b); });
+ try { hex = toHex(await makeLic(chip, serial, flags)); } catch (e) { say('#mMsg', e.message, 'err'); return; }
+ try { await setDoc(doc(db, 'users', uid, 'licenses', chip), {lic: hex, flags, serial, at: serverTimestamp()}); fac.noteLic(chip, hex, flags);
   say('#mMsg', 'ส่งแล้ว ✓ ลูกค้าต่อ Wi-Fi เกจแล้วเปิดแอป ฟีเจอร์จะติดตั้งเอง', 'ok');
  } catch (e) { say('#mMsg', 'บันทึกไม่ได้ (' + ERRC(e) + ')', 'err'); }
 };
@@ -584,7 +558,7 @@ $('#uGo').onclick = async () => {
  const notes = $('#uNotes').value.trim().slice(0, 500);
  try { await addDoc(collection(db, 'releases'), {ver: f.ver, file: f.file, size: f.size || 0, notes, kind, audience, chip, createdAt: serverTimestamp(), active: true});
   if (kind === 'all' && $('#uNews').checked)
-   await addDoc(collection(db, 'news'), {title: 'อัปเดตเกจ FW ' + f.ver + ' มาแล้ว', body: (notes ? notes + '\n' : '') + 'อัปเดตได้ที่ แอป › ตั้งค่า › อัปเดตเกจ (ใช้คอม + สาย USB)', kind: 0, link: '', pinned: false, active: true, createdAt: serverTimestamp(), updatedAt: serverTimestamp()});
+   await addDoc(collection(db, 'news'), {title: 'อัปเดตเกจ FW ' + f.ver + ' มาแล้ว', body: (notes ? notes + '\n' : '') + 'อัปเดตได้ที่ แอป › ตั้งค่า › อัปเดตเกจ (ผ่าน Wi-Fi ของเกจ หรือสาย USB)', kind: 0, link: '', pinned: false, active: true, createdAt: serverTimestamp(), updatedAt: serverTimestamp()});
   say('#uMsg', 'ปล่อยแล้ว ✓ ลูกค้าเห็นในแอป › ตั้งค่า › อัปเดตเกจ', 'ok'); $('#uNotes').value = ''; $('#uNews').checked = false;
  } catch (e) { say('#uMsg', 'ไม่สำเร็จ (' + ERRC(e) + ')', 'err'); }
 };
@@ -604,3 +578,6 @@ $('#rels').onclick = async e => {
   if (d && confirm('ลบรายการนี้?')) await deleteDoc(doc(db, 'releases', d.dataset.rdel));
  } catch (err) { alert('ไม่สำเร็จ ' + ERRC(err)); }
 };
+
+// ================================================================ production + key register (factory.js)
+fac.init({db, gauges: () => gauges, nameOf, chipFmt, featNames: () => featNames, featText, openFeat, ms, ago});
