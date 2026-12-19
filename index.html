@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src https://*.googleapis.com https://www.gstatic.com https://brightonmaxview-cyber.github.io; frame-src https://admin-feelracing.firebaseapp.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://*.googleapis.com https://www.gstatic.com https://brightonmaxview-cyber.github.io; frame-src https://admin-feelracing.firebaseapp.com; base-uri 'none'; form-action 'none'">
 <title>FEEL RACING Admin</title>
 <style>
 :root{--red:#e8202c;--red2:#ff4650;--bg:#08080a;--card:#111115;--card2:#0c0c0f;--line:#1f1f26;--line2:#2a2a33;--txt:#f3f3f5;--dim:#8a8a96;--ok:#2fd36b;--warn:#ffb020;--cy:#3cc8ff;--num:"Bahnschrift","Segoe UI",sans-serif}
@@ -124,24 +124,62 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--red2)}
 .tag.ok{background:#0b1f13;color:#7ee2a3}.tag.wt{background:#1f170a;color:#ffcf7a}.tag.no{background:#24090d;color:#ff9aa2}
 .gmi{display:flex;gap:8px;align-items:center;padding:8px 6px;border-bottom:1px solid #16161b;font-size:13.5px;min-width:0}
 .gmi .w{flex:1;min-width:0}.gmi .w b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gmi .w span{display:block;font-size:12px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* menu in groups: a side bar on a computer, one sliding row on a phone */
+#nav{flex:none}
+.ng{font-size:11px;font-weight:800;letter-spacing:.6px;color:#6f6f7b;white-space:nowrap}
+#keyB{border-color:#4a3a10;color:#ffcf7a;background:#17120a}#keyB.on{border-color:#1c5a35;color:#7ee2a3;background:#0b1f13}
+header .who{margin-left:auto}
+@media(min-width:960px){
+ body.in .shell{display:grid;grid-template-columns:216px minmax(0,1fr);max-width:1400px;margin:0 auto}
+ #nav{position:sticky;top:57px;align-self:start;max-height:calc(100vh - 57px);overflow:auto;flex-direction:column;gap:2px;padding:14px 10px;border-right:1px solid var(--line);min-height:calc(100vh - 57px)}
+ #nav button{display:flex;align-items:center;text-align:left;padding:9px 12px;font-size:14px}#nav button.on{box-shadow:inset 3px 0 0 var(--red2)}#nav button .bd{margin-left:auto}
+ .ng{padding:14px 12px 4px}.ng:first-child{padding-top:0}
+ main{width:100%}
+}
+@media(max-width:959px){#nav{position:sticky;top:53px;z-index:4;align-items:center;padding:6px 12px;background:rgba(8,8,10,.95);border-bottom:1px solid var(--line)}.ng{padding:0 2px 0 10px}.ng:first-child{padding-left:0}#whoEm{display:none}header{flex-wrap:nowrap}}
+@media(max-width:480px){.brand span{display:none}header{padding:10px 12px;gap:8px}}
+/* production + key register */
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mk{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:0 12px;align-items:start}
+.kind.off{opacity:.35;cursor:default}
+.kv{border-collapse:collapse;font-size:14px;margin:4px 0 8px}.kv td{padding:4px 14px 4px 0;vertical-align:top}.kv td:first-child{color:var(--dim);white-space:nowrap}
+.kbig{font:800 clamp(20px,5.6vw,30px) Consolas,"Cascadia Mono",monospace;letter-spacing:1px;padding:12px 14px;margin:8px 0;border:1px solid #4a3a10;background:#17120a;color:#ffe2a8;border-radius:12px;text-align:center;user-select:all;overflow-wrap:anywhere}
+.klic{font:12px/1.5 Consolas,monospace;word-break:break-all;min-height:84px;margin:4px 0 12px}
+#kmod{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}#kmod .card{width:100%;max-width:500px;margin:auto}
+.ku{display:flex;gap:12px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);background:#0b0b0e;border-radius:12px;padding:10px 12px;margin-bottom:8px}.ku.off{opacity:.5}
+.ku .kn{font:800 20px var(--num);min-width:52px}.ku .w{flex:1;min-width:220px}.ku code{font:700 15px Consolas,"Cascadia Mono",monospace;color:#ffe2a8}
+.ku .kt,.ku .kb{display:flex;gap:6px;flex-wrap:wrap}
+.pbar{height:8px;border-radius:5px;background:#1a1a20;overflow:hidden;margin:10px 0}.pbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--red),var(--red2));transition:width .2s}
+.st{display:flex;gap:10px;align-items:center;padding:5px 2px;font-size:14px}.st i{font-style:normal;width:18px;text-align:center;color:var(--warn)}.st.ok i{color:var(--ok)}.st.err i{color:var(--red2)}.st em{margin-left:auto;font-style:normal;color:var(--dim);font-family:var(--num)}.st.ok span{color:#b9b9c2}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 10px}.two label{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer;padding:4px 0}
+button:focus-visible,.kind:focus-visible{outline:2px solid #9fb4ff;outline-offset:2px}
 </style>
 </head>
 <body>
 <header>
  <div class="brand"><i></i><b>FEEL <em>RACING</em></b><span>ADMIN</span></div>
- <nav id="nav" class="hide">
-  <button class="on" data-t="dash">แดชบอร์ด</button>
-  <button data-t="cust">ลูกค้า</button>
-  <button data-t="appr">ยืนยันเกจ<span class="bd hide" id="apprBd"></span></button>
-  <button data-t="chat">แชท<span class="bd hide" id="chatBd"></span></button>
-  <button data-t="grp">แชทกลุ่ม</button>
-  <button data-t="news">ประกาศ</button>
-  <button data-t="up">อัปเดต</button>
-  <button data-t="set">ตั้งค่า</button>
- </nav>
- <div class="who hide" id="who"><span id="whoEm"></span><button class="b s" id="out">ออก</button></div>
+ <div class="who hide" id="who"><button class="b s" id="keyB" data-mk title="กุญแจหลัก fr_master.key (ใช้ในเครื่องนี้เท่านั้น)">🔒 กุญแจหลัก</button><span id="whoEm"></span><button class="b s" id="out">ออก</button></div>
 </header>
-<main>
+<input type="file" id="mkIn" accept=".key,.txt" hidden>
+<div class="shell">
+<nav id="nav" class="hide">
+ <button class="on" data-t="dash">แดชบอร์ด</button>
+ <div class="ng">ลูกค้า</div>
+ <button data-t="cust">รายชื่อลูกค้า</button>
+ <button data-t="appr">ยืนยันเกจ<span class="bd hide" id="apprBd"></span></button>
+ <button data-t="chat">แชทกับลูกค้า<span class="bd hide" id="chatBd"></span></button>
+ <div class="ng">ชุมชน</div>
+ <button data-t="grp">แชทกลุ่ม</button>
+ <button data-t="news">ประกาศ</button>
+ <button data-t="ct">ช่องทางติดต่อ</button>
+ <div class="ng">เกจและการผลิต</div>
+ <button data-t="make">ผลิตเกจ</button>
+ <button data-t="keys">คีย์เกจ</button>
+ <button data-t="feat">ฟีเจอร์พิเศษ</button>
+ <button data-t="up">ปล่อยอัปเดต</button>
+ <div class="ng">ระบบ</div>
+ <button data-t="sec">ความปลอดภัย</button>
+</nav><main>
 <div class="card" id="login">
  <h2>เข้าสู่ระบบแอดมิน</h2>
  <label for="em">อีเมล</label><input id="em" type="email" autocomplete="username">
@@ -168,7 +206,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--red2)}
   <div class="card"><h2>สมัครล่าสุด</h2><div id="dNewL"></div></div>
  </div>
  <div class="card"><h2>ทางลัด</h2><div style="display:flex;gap:8px;flex-wrap:wrap">
-  <button class="b r" data-go="news">📢 เขียนประกาศ</button><button class="b" data-go="up">🚀 ปล่อยอัปเดต</button><button class="b" data-go="chat">💬 ตอบแชท</button><button class="b" data-go="set">☎ แก้ช่องทางติดต่อ</button>
+  <button class="b r" data-go="news">📢 เขียนประกาศ</button><button class="b" data-go="up">🚀 ปล่อยอัปเดต</button><button class="b" data-go="chat">💬 ตอบแชท</button><button class="b" data-go="make">🔧 ผลิตเกจ</button>
  </div></div>
 </section>
 
@@ -232,7 +270,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--red2)}
  <div class="grid2">
   <div class="card"><h2 id="nHead">เขียนประกาศใหม่</h2>
    <div class="f"><label for="nT">หัวข้อ</label><input id="nT" maxlength="80" placeholder="เช่น เกจ FW 5.8 มาแล้ว"></div>
-   <div class="f"><label for="nB">รายละเอียด</label><textarea id="nB" maxlength="1000" placeholder="ลูกค้าเห็นข้อความนี้ในแอป (ด้านบนของแอป + ตั้งค่า › ประกาศจากร้าน)"></textarea></div>
+   <div class="f"><label for="nB">รายละเอียด</label><textarea id="nB" maxlength="1000" placeholder="ลูกค้าเห็นข้อความนี้ในแอป (ด้านบนของแอป + ชุมชน › ประกาศ)"></textarea></div>
    <div class="f"><label>ประเภท</label><div class="seg" id="nK"><button class="on" data-k="0">📰 ข่าวทั่วไป</button><button data-k="1">🎁 โปรโมชั่น</button><button data-k="2">⚠ สำคัญ</button></div></div>
    <div class="f"><label for="nL">ลิงก์ (ไม่บังคับ · ต้องขึ้นต้นด้วย https://)</label><input id="nL" maxlength="300" placeholder="https://..."></div>
    <div class="f"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="nP"> 📌 ปักหมุดไว้บนสุด</label></div>
@@ -263,46 +301,100 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--red2)}
  <div class="card"><h2>อัปเดตที่ปล่อยแล้ว</h2><div id="rels"><div class="empty">ยังไม่มี</div></div></div>
 </section>
 
-<!-- ================= settings ================= -->
-<section id="t-set" class="hide">
- <div class="card"><h2>ช่องทางติดต่อร้าน <span class="r dim">ลูกค้าเห็นในแอป › ตั้งค่า › ติดต่อร้าน</span></h2>
+<!-- ================= contact channels ================= -->
+<section id="t-ct" class="hide">
+ <div class="card"><h2>ช่องทางติดต่อร้าน <span class="r dim">ลูกค้าเห็นในแอป › ชุมชน › ติดต่อร้าน</span></h2>
   <div id="ctRows"></div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button class="b s" id="ctAdd">＋ เพิ่มช่องทาง</button><button class="b r" id="ctSave">💾 บันทึกช่องทางติดต่อ</button></div>
+  <div class="row" style="margin-top:6px"><button class="b s" id="ctAdd">＋ เพิ่มช่องทาง</button><button class="b r" id="ctSave">💾 บันทึกช่องทางติดต่อ</button></div>
   <div class="msg" id="ctMsg"></div>
   <div class="f" style="margin-top:8px"><label>ตัวอย่างในแอปลูกค้า (กดลองได้)</label><div class="ctl" id="ctPrev"></div></div>
  </div>
+</section>
+
+<!-- ================= production: flash a gauge over USB + make its key (factory.js, flash.js) ================= -->
+<section id="t-make" class="hide">
+ <div class="card hide" id="mkNo"><div class="warn">เบราว์เซอร์นี้ต่อสาย USB กับเกจไม่ได้ — เปิดหน้านี้ด้วย Chrome หรือ Edge บนคอมพิวเตอร์</div></div>
+ <div class="mk">
+  <div class="card"><h2>1. กุญแจหลัก</h2>
+   <div class="row"><span id="mkKeyS"></span><button class="b s" id="mkKeyB" data-mk>🔑 ใส่ไฟล์กุญแจ</button></div>
+   <div class="dim" style="margin-top:8px">เลือกไฟล์ <b>fr_master.key</b> จากคอมเครื่องนี้ (โฟลเดอร์ FR_KEYS) ใช้สร้างคีย์และถอดรหัสไฟล์ต้นฉบับ ไฟล์ไม่ถูกส่งขึ้นอินเทอร์เน็ต</div></div>
+  <div class="card"><h2>2. ต่อเกจด้วยสาย USB</h2>
+   <div id="mkDev"></div>
+   <div class="row"><button class="b r" id="mkCon">🔌 เชื่อมต่อเกจ</button><button class="b hide" id="mkOff">ปล่อยเกจ</button></div></div>
+ </div>
+ <div class="card"><h2>3. เลือกงาน</h2>
+  <div class="f"><div class="kinds" id="mkKind"></div></div>
+  <div class="f hide" id="mkSrcF"><label>โปรแกรมที่จะอัด</label>
+   <div class="seg" id="mkSrc" style="margin-bottom:8px;width:fit-content"><button class="on" data-s="web">ไฟล์ต้นฉบับของร้าน</button><button data-s="own">ไฟล์ .bin จากคอมนี้</button></div>
+   <select id="mkFile" aria-label="ไฟล์ต้นฉบับ"><option>กำลังโหลด...</option></select>
+   <div id="mkOwnB" class="hide"><input type="file" id="mkOwn" accept=".bin" aria-label="ไฟล์ firmware.bin"><div class="msg" id="mkOwnM"></div>
+    <div class="dim">สำหรับลองโค้ดใหม่ที่ build เอง (firmware.bin) เว็บจะเซ็นรับรองให้เกจตัวที่ต่ออยู่เท่านั้น</div></div></div>
+  <div class="f hide" id="mkSerF"><label for="mkSer">เลขเครื่อง</label><div class="row"><input id="mkSer" inputmode="numeric" maxlength="9" style="width:130px"><span class="dim" id="mkSerH"></span></div></div>
+  <div class="f hide" id="mkFeatF"><label>ฟีเจอร์พิเศษที่เปิดให้เครื่องนี้</label><div class="two" id="mkFeat"></div></div>
+  <div class="row"><button class="b r" id="mkGo" disabled>▶ เริ่ม</button><span class="warn" id="mkWhy"></span></div>
+  <div class="msg" id="mkMsg" role="status"></div>
+  <div class="pbar hide" id="mkBar"><i></i></div>
+  <div class="hide" id="mkDone" style="margin-bottom:12px"></div>
+  <div id="mkSteps"></div>
+ </div>
+</section>
+
+<!-- ================= register of every gauge + key (units/{chip}) ================= -->
+<section id="t-keys" class="hide">
+ <div class="stats">
+  <div class="stat"><b id="kAll">-</b><span>เกจทั้งหมด</span></div>
+  <div class="stat"><b id="kStock">-</b><span>ในสต็อก</span></div>
+  <div class="stat"><b id="kSold" class="ok">-</b><span>ขายแล้ว</span></div>
+  <div class="stat"><b id="kBound">-</b><span>ลูกค้าผูกบัญชีแล้ว</span></div>
+ </div>
+ <div class="tools"><input id="kQ" placeholder="ค้นหา คีย์ / เลขเครื่อง / รหัสชิป / ชื่อ / เบอร์" aria-label="ค้นหาเกจ">
+  <div class="seg" id="kFlt"><button class="on" data-f="all">ทั้งหมด</button><button data-f="stock">ในสต็อก</button><button data-f="sold">ขายแล้ว</button><button data-f="wait">ขายแล้ว ยังไม่ผูก</button><button data-f="feat">มีฟีเจอร์</button></div>
+  <button class="b s" id="kCsv">⬇ สำรองเป็นไฟล์ Excel (CSV)</button></div>
+ <div id="kList"><div class="empty">กำลังโหลด...</div></div>
+</section>
+
+<!-- ================= features ================= -->
+<section id="t-feat" class="hide">
  <div class="grid2">
   <div class="card"><h2>ชื่อฟีเจอร์พิเศษ (ช่อง 1–8)</h2>
    <div id="fNames"></div>
    <button class="b r" id="fSave" style="margin-top:10px">บันทึกชื่อฟีเจอร์</button><div class="msg" id="fMsg"></div>
   </div>
-  <div class="card"><h2>ฟีเจอร์พิเศษคืออะไร</h2><div class="help">
-   เกจทุกเครื่องมี <b>“สวิตช์ฟีเจอร์” 8 ช่อง</b> อยู่ในไลเซนส์ของเครื่องนั้น ไลเซนส์เซ็นด้วยกุญแจของร้าน ลูกค้าแก้เองหรือก๊อปไปเครื่องอื่นไม่ได้
-   <br>ช่องไหนเปิด ฟีเจอร์ที่ผูกกับช่องนั้นในโปรแกรมเกจจะทำงาน
-   <br><b>ชื่อในหน้านี้เป็นแค่ป้ายชื่อ</b> ให้แอดมินและลูกค้าเห็น การตั้งชื่ออย่างเดียวไม่ได้สร้างฟีเจอร์ใหม่ ตัวฟีเจอร์ต้องเขียนไว้ในโปรแกรมเกจก่อน
-   <ol><li>เขียนฟีเจอร์ในโปรแกรมเกจ ผูกกับช่องหมายเลข N แล้วปล่อยอัปเดตให้ทุกคน (ฟีเจอร์ยังปิดอยู่)</li>
-   <li>ตั้งชื่อช่อง N ที่นี่ เช่น “หน้าเกจจับเวลา 0-100”</li>
-   <li>ลูกค้าจ่ายเงินแล้ว ไปที่แท็บ <b>ลูกค้า</b> › ปุ่ม <b>ฟีเจอร์</b> ที่เกจของเขา › ติ๊กช่อง › เซ็นด้วยไฟล์กุญแจ</li>
-   <li>ลูกค้าต่อ Wi-Fi เกจแล้วเปิดแอป ฟีเจอร์จะติดตั้งลงเกจเอง ไม่ต้องเสียบสาย</li></ol>
-   <span class="dim">ช่องที่ยังไม่ได้ตั้งชื่อ = ยังไม่ใช้ · ปิดฟีเจอร์ก็ทำแบบเดียวกัน (เอาติ๊กออก แล้วเซ็นใหม่)</span>
+  <div class="card"><h2>ฟีเจอร์ทำงานอย่างไร</h2><div class="help">
+   เกจทุกเครื่องมี <b>สวิตช์ฟีเจอร์ 8 ช่อง</b> อยู่ในคีย์ของเครื่องนั้น ลูกค้าแก้เองหรือก๊อปไปเครื่องอื่นไม่ได้
+   <br><b>ชื่อในหน้านี้เป็นป้ายชื่อ</b> ตัวฟีเจอร์ต้องเขียนไว้ในโปรแกรมเกจและผูกกับช่องก่อน
+   <ol><li>เพิ่มฟีเจอร์ในโปรแกรมเกจ ผูกกับช่องที่ N แล้วปล่อยอัปเดตให้ทุกคน (ยังปิดอยู่)</li>
+   <li>ตั้งชื่อช่องที่ N ที่หน้านี้</li>
+   <li>เปิดให้ลูกค้าที่ซื้อ จากรายการด้านล่าง เกจที่ผูกบัญชีแล้วจะได้ฟีเจอร์ตอนลูกค้าเปิดแอปและต่อ Wi-Fi เกจ</li>
+   <li>เกจที่ยังไม่มีเจ้าของ เปิดฟีเจอร์ผ่านสาย USB ที่แท็บ <b>ผลิตเกจ</b></li></ol>
   </div></div>
  </div>
- <div class="card"><h2>ความปลอดภัย</h2><div class="help">
+ <div class="card"><h2>ฟีเจอร์ของเกจแต่ละเครื่อง</h2><div id="ftList"><div class="empty">กำลังโหลด...</div></div></div>
+</section>
+
+<!-- ================= security ================= -->
+<section id="t-sec" class="hide">
+ <div class="card"><h2>กุญแจหลัก</h2><div id="secK" style="margin-bottom:8px"><span class="dim">ยังไม่ได้ใส่กุญแจ</span></div><div class="help">
+  ไฟล์ <b>fr_master.key</b> มีไฟล์เดียวในโลก ใช้สร้างคีย์เกจทุกเครื่อง<br>
+  • หน้านี้อ่านไฟล์ในคอมเครื่องนี้เท่านั้น ไม่ส่งขึ้นเว็บหรือ Firebase · ปิดแท็บ ออกจากระบบ หรือไม่ได้ใช้ 30 นาที กุญแจหายจากหน่วยความจำเอง<br>
+  • ถ้าไฟล์นี้<b>หาย</b> จะผลิตเกจและปล่อยอัปเดตต่อไม่ได้ เก็บสำรองอย่างน้อย 2 ที่ (เช่น แฟลชไดรฟ์ 2 อัน)<br>
+  • ถ้าไฟล์นี้<b>หลุด</b> คนอื่นสร้างเกจปลอมที่แอปมองว่าแท้ได้ ห้ามส่งให้ใครทุกช่องทาง
+ </div></div>
+ <div class="card"><h2>บัญชีแอดมิน</h2><div class="help">
   • หน้านี้เปิดได้เฉพาะบัญชีแอดมิน (เช็คที่เซิร์ฟเวอร์ด้วยกฎ Firestore ไม่ใช่แค่ในหน้าเว็บ)<br>
-  • ไฟล์กุญแจ <b>fr_master.key</b> ใช้เซ็นในเครื่องนี้เท่านั้น ไม่ถูกส่งขึ้นเว็บ · ปิดแท็บแล้วกุญแจหายจากหน่วยความจำ · ห้ามส่งไฟล์ให้ใคร<br>
   • ใช้รหัสผ่านแอดมินที่ยาวและไม่ซ้ำกับที่อื่น · ใช้คอมเครื่องอื่นเสร็จแล้วกด <b>ออก</b> ทุกครั้ง
  </div></div>
-</section>
-</main>
+</section></main>
+</div>
 <div id="modal" class="hide"><div class="card">
  <h2 id="mT">ฟีเจอร์ของเกจ</h2>
  <div class="dim" id="mSub"></div>
  <div class="fl" id="mFl"></div>
- <div class="key" id="mKey">🔑 ต้องใช้ไฟล์กุญแจ <b>fr_master.key</b> (จาก USB / C:\Users\…\FR_KEYS) — ไฟล์ไม่ถูกส่งขึ้นเว็บ ใช้เซ็นในเครื่องนี้เท่านั้น
-  <div style="margin-top:6px"><input type="file" id="mKeyIn" accept=".key,.txt"></div></div>
+ <div class="key" id="mKey">ต้องใส่กุญแจหลักก่อน <button class="b s" data-mk style="margin-left:6px">🔑 ใส่ไฟล์กุญแจ</button></div>
  <div style="display:flex;gap:8px;margin-top:12px"><button class="b r" id="mGo">✍ เซ็นและส่งให้ลูกค้า</button><button class="b" id="mX">ปิด</button></div>
  <div class="msg" id="mMsg"></div>
 </div></div>
-<script type="module" src="admin.js"></script>
+<div id="kmod" class="hide"><div class="card"></div></div>
+<script type="module" src="admin.js?v=60"></script>
 </body>
 </html>
