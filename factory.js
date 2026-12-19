@@ -2,8 +2,8 @@
 // units/{chip} {serial, chip, key, lic, flags, fw, state 'making'|'ok', status 'stock'|'sold'|'dead',
 //               buyer, phone, soldAt, note, madeAt, flashedAt, count}   - admin only (tools/firestore.rules)
 import { doc, collection, setDoc, deleteDoc, getDocs, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-import { keyReady, onKey, licCheck, flagsOf, dateOf, makeLic, makeImg, codeOf, openBundle, appHashOf, toHex, hexB } from './keys.js?v=60';
-import { Esp } from './flash.js?v=60';
+import { keyReady, onKey, licCheck, flagsOf, dateOf, makeLic, makeImg, codeOf, openBundle, appHashOf, toHex, hexB } from './keys.js?v=61';
+import { Esp } from './flash.js?v=61';
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -246,7 +246,9 @@ async function start() {
    await e.write(p.ofs, p.data, (f, w) => { s.p = w === 'erase' ? 'กำลังลบของเก่า' : w === 'check' ? 'กำลังตรวจ' : Math.round(f * 100) + '%'; stDraw(); bar((done + f * p.data.length) / total * 100); });
    s.p = 'ตรวจแล้ว'; done += p.data.length;
   }
-  // 4) start the gauge and ask it
+  // 4) everything once more, now that all parts are in: no part may have touched another one
+  const fin = step('fin', 'ตรวจทั้งเครื่องอีกรอบ'); for (const p of parts) { await e.check(p.ofs, p.data); fin.p = PNAME[p.ofs]; stDraw(); } fin.p = 'ครบ';
+  // 5) start the gauge and ask it
   step('run', 'เปิดเกจและตรวจคีย์จากตัวเกจ'); await e.run();
   const gone = 'เขียนครบแล้ว แต่เกจไม่ตอบ — ถอดสาย USB แล้วเสียบใหม่ ดูว่าจอเกจติดไหม';
   let f = await e.frid(45000); if (!f) throw new Error(gone);
