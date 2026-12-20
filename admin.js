@@ -7,6 +7,7 @@ import { getFirestore, collection, collectionGroup, onSnapshot, doc, getDocs, se
          query, where, orderBy, limitToLast, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { licCheck, flagsOf, loadKey, lockKey, keyReady, onKey, makeLic, toHex } from './keys.js?v=61';
 import * as fac from './factory.js?v=61';
+import * as FF from './fr_files.js';
 const ADMIN_UID = '8PzbLQyABLM3t3PTbPBiadzQajC3';
 const app = initializeApp({apiKey: 'AIzaSyBeKr6IK9geMM11IB9GLbQ-r_D_KMdLhnA', authDomain: 'admin-feelracing.firebaseapp.com', projectId: 'admin-feelracing',
   storageBucket: 'admin-feelracing.firebasestorage.app', messagingSenderId: '1002926383533', appId: '1:1002926383533:web:46b5906edac34263b0c124'});
@@ -59,6 +60,7 @@ onAuthStateChanged(auth, u => {
  live(collection(db, 'profiles'), s => { profs = {}; s.docs.forEach(d => profs[d.id] = d.data()); gmDraw(); gDraw(); }, rulesErr);
  live(query(collection(db, 'group', 'main', 'messages'), orderBy('at'), limitToLast(200)), s => { gmsgs = s.docs.map(d => ({id: d.id, ...d.data({serverTimestamps: 'estimate'})})); gDraw(); gmDraw(); }, rulesErr);
  live(collection(db, 'units'), s => { fac.setUnits(s); apDraw(); }, fac.unitsErr);   // every gauge the shop made + its key
+live(collection(db, 'library'), s => { libs = s.docs.map(d => ({id: d.id, ...d.data()})); libDraw(); }, rulesErr);
  fileList();
 });
 let rulesOld = false;   // the rules in Firebase are older than this page (access / chips / profiles / group unknown)
@@ -240,7 +242,7 @@ function gDraw() {
  for (const m of gmsgs) {
   const d = new Date(ms(m.at) || Date.now()), ds = d.toLocaleDateString('th-TH', {day: 'numeric', month: 'short', year: '2-digit'}), adm = m.uid === ADMIN_UID;
   if (ds !== day) { day = ds; h += '<div class="cday">' + esc(ds) + '</div>'; }
-  h += `<div class="cm ${adm ? 'a' : 'u'}">${adm ? '' : `<span class="nk">${esc(m.nick || 'สมาชิก')} <span class="dim" style="font-weight:400">${esc(nameOf(m.uid))}</span></span>`}${esc(m.text)}<small>${adm ? 'ร้าน · ' : ''}${d.toTimeString().slice(0, 5)}<button data-gdel="${esc(m.id)}">ลบ</button></small></div>`;
+  h += `<div class="cm ${adm ? 'a' : 'u'}">${adm ? '' : `<span class="nk">${esc(m.nick || 'สมาชิก')} <span class="dim" style="font-weight:400">${esc(nameOf(m.uid))}</span></span>`}${attHtml(m, 'g')}${m.text ? esc(m.text) : ''}<small>${adm ? 'ร้าน · ' : ''}${d.toTimeString().slice(0, 5)}<button data-gdel="${esc(m.id)}">ลบ</button></small></div>`;
  }
  el.innerHTML = h; if (end || !gDraw.once) { el.scrollTop = el.scrollHeight; gDraw.once = 1; }
 }
@@ -254,9 +256,9 @@ function gmDraw() {
   : '<div class="empty">ยังไม่มีสมาชิกตั้งชื่อเล่น</div>';
 }
 async function gSend() {
- const t = $('#gTx').value.trim(); if (!t) return;
+ const t = $('#gTx').value.trim(); if (!t && !attGrp) return;
  const btn = $('#gGo'); btn.disabled = true;
- try { await addDoc(collection(db, 'group', 'main', 'messages'), {uid: ADMIN_UID, nick: 'FEEL RACING', text: t.slice(0, 1000), at: serverTimestamp()}); $('#gTx').value = ''; say('#gMsg', ''); }
+ try { await addDoc(collection(db, 'group', 'main', 'messages'), {uid: ADMIN_UID, nick: 'FEEL RACING', text: t.slice(0, 1000), at: serverTimestamp(), ...(attGrp ? {att: attGrp} : {})}); $('#gTx').value = ''; attGrp = null; say('#gMsg', ''); }
  catch (e) { say('#gMsg', 'ส่งไม่สำเร็จ (' + ERRC(e) + ')', 'err'); }
  btn.disabled = false; $('#gTx').focus();
 }
@@ -320,13 +322,13 @@ function chatClose() { if (chatUnsub) chatUnsub(); chatUnsub = null; chatUid = '
 function chatOpen(uid) {
  if (!uid) return;
  if (chatUnsub) chatUnsub();
- chatUid = uid; chatMsgs = []; threads();
+ chatUid = uid; chatMsgs = []; attChat = null; threads();
  const u = userOf(uid), gs = gauges.filter(g => g.uid === uid), tel = telOf(u.phone);
  $('#chHead').innerHTML = `<span class="dot${isOn(u) ? ' on' : ''}"></span><b>${esc(u.name || emailOf(uid))}</b><span class="dim">${esc(u.email || '')}</span>${tel ? `<a href="tel:${esc(tel)}" style="color:var(--cy)">📞 ${esc(u.phone)}</a>` : ''}
   <span class="dim" style="margin-left:auto">${gs.length ? gs.map(g => '#' + (g.ok || '-') + ' FW ' + esc(g.fw || '-')).join(' · ') : 'ยังไม่ผูกเกจ'}</span><button class="b s o" id="chDel">ลบแชท</button>`;
  $('#chBox').classList.remove('hide'); $('#cv').innerHTML = '<div class="cday">กำลังโหลด...</div>'; say('#chMsg', '');
  chatUnsub = onSnapshot(query(collection(db, 'chats', uid, 'messages'), orderBy('at'), limitToLast(200)), s => {
-  chatMsgs = s.docs.map(d => d.data()); chatDraw(); chatMarkRead();
+  chatMsgs = s.docs.map(d => ({id: d.id, ...d.data()})); chatDraw(); chatMarkRead();
  }, e => say('#chMsg', 'โหลดแชทไม่ได้ (' + ERRC(e) + ')', 'err'));
  if (matchMedia('(pointer:fine)').matches) $('#chTx').focus();
 }
@@ -337,7 +339,7 @@ function chatDraw() {
  for (const m of chatMsgs) {
   const d = new Date(ms(m.at) || Date.now()), ds = d.toLocaleDateString('th-TH', {day: 'numeric', month: 'short', year: '2-digit'});
   if (ds !== day) { day = ds; h += '<div class="cday">' + esc(ds) + '</div>'; }
-  h += `<div class="cm ${m.from === 'admin' ? 'a' : 'u'}">${esc(m.text)}<small>${d.toTimeString().slice(0, 5)}</small></div>`;
+  h += `<div class="cm ${m.from === 'admin' ? 'a' : 'u'}">${attHtml(m, 'c')}${m.text ? esc(m.text) : ''}<small>${d.toTimeString().slice(0, 5)}</small></div>`;
  }
  el.innerHTML = h; el.scrollTop = el.scrollHeight;
 }
@@ -351,13 +353,13 @@ async function chatMarkRead() {
 }
 document.addEventListener('visibilitychange', chatMarkRead);
 async function chatSend() {
- const t = $('#chTx').value.trim(); if (!t || !chatUid) return;
+ const t = $('#chTx').value.trim(); if ((!t && !attChat) || !chatUid) return;
  const btn = $('#chGo'); btn.disabled = true;
  try {
-  const b = writeBatch(db);
-  b.set(doc(db, 'chats', chatUid), {email: emailOf(chatUid), lastText: t.slice(0, 120), lastAt: serverTimestamp(), lastFrom: 'admin', adminReadAt: serverTimestamp()}, {merge: true});
-  b.set(doc(collection(db, 'chats', chatUid, 'messages')), {from: 'admin', text: t.slice(0, 2000), at: serverTimestamp()});
-  await b.commit(); $('#chTx').value = ''; say('#chMsg', '');
+  const b = writeBatch(db), att = attChat;
+  b.set(doc(db, 'chats', chatUid), {email: emailOf(chatUid), lastText: (att ? (att.k === 'img' ? '📷 รูปภาพ' : '📎 ' + att.n) : t).slice(0, 120), lastAt: serverTimestamp(), lastFrom: 'admin', adminReadAt: serverTimestamp()}, {merge: true});
+  b.set(doc(collection(db, 'chats', chatUid, 'messages')), {from: 'admin', text: t.slice(0, 2000), at: serverTimestamp(), ...(att ? {att} : {})});
+  await b.commit(); $('#chTx').value = ''; attChat = null; say('#chMsg', '');
  } catch (e) { say('#chMsg', 'ส่งไม่สำเร็จ (' + ERRC(e) + ')', 'err'); }
  btn.disabled = false; $('#chTx').focus();
 }
@@ -581,3 +583,150 @@ $('#rels').onclick = async e => {
 
 // ================================================================ production + key register (factory.js)
 fac.init({db, gauges: () => gauges, nameOf, chipFmt, featNames: () => featNames, featText, openFeat, ms, ago});
+
+// ================================================================ attachments in chats (one picture or one small file)
+let attChat = null, attGrp = null;
+const attMap = new Map();
+const attSz = n => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+async function attFrom(f) {
+ if (f.type.startsWith('image/')) {
+  const b = await FF.shrinkImage(f); if (!b) throw new Error('รูปใหญ่เกินไป — ลองรูปที่เล็กลง');
+  return {k: 'img', n: (f.name.replace(/\.[^.]+$/, '') || 'photo').slice(0, 100) + '.jpg', t: 'image/jpeg', s: b.size, d: FF.b64(new Uint8Array(await b.arrayBuffer()))};
+ }
+ if (!f.size) throw new Error('ไฟล์ว่าง');
+ if (f.size > FF.ATT.file) throw new Error('ไฟล์ใหญ่เกิน 380 KB — ใช้คลังไฟล์แทน');
+ return {k: 'file', n: f.name.slice(0, 120), t: (f.type || 'application/octet-stream').slice(0, 60), s: f.size, d: FF.b64(new Uint8Array(await f.arrayBuffer()))};
+}
+function attHtml(m, pre) {
+ if (!m.att) return '';
+ const key = pre + m.id; attMap.set(key, m.att);
+ return m.att.k === 'img'
+   ? `<img class="attimg" src="data:${esc(m.att.t)};base64,${m.att.d}" alt="${esc(m.att.n)}" data-att="${esc(key)}">`
+   : `<button class="attf" data-att="${esc(key)}">📎 ${esc(m.att.n)} · ${attSz(m.att.s)}</button>`;
+}
+function attSave(a) {
+ const u = FF.unb64(a.d), el = document.createElement('a');
+ el.href = URL.createObjectURL(new Blob([u], {type: a.t})); el.download = a.n;
+ document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(el.href), 4000);
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-att]'); if (!b) return; const a = attMap.get(b.dataset.att); if (a) attSave(a); });
+$('#chFile').onchange = async e => {
+ const f = e.target.files[0]; e.target.value = ''; if (!f || !chatUid) return;
+ try { attChat = await attFrom(f); say('#chMsg', 'แนบ "' + attChat.n + '" (' + attSz(attChat.s) + ') · กดส่งได้เลย', 'ok'); }
+ catch (x) { attChat = null; say('#chMsg', x.message, 'err'); }
+};
+$('#gFile').onchange = async e => {
+ const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+ try { attGrp = await attFrom(f); say('#gMsg', 'แนบ "' + attGrp.n + '" (' + attSz(attGrp.s) + ') · กดส่งได้เลย', 'ok'); }
+ catch (x) { attGrp = null; say('#gMsg', x.message, 'err'); }
+};
+
+// ================================================================ library: BIN + XDF of every model
+// library/{model} -> versions/{ver} (label, audience, bin, xdf) -> parts/{k}{nnnn} (gzipped data, base64)
+let libs = [], selLib = '', libVers = [];
+const libKb = n => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
+function libDraw() {
+ $('#libN').textContent = libs.length + ' รุ่น';
+ $('#libList').innerHTML = libs.length ? [...libs].sort((a, b) => a.id < b.id ? -1 : 1).map(m =>
+   `<div class="gmi${m.id === selLib ? ' on' : ''}" data-lib="${esc(m.id)}" style="cursor:pointer"><div class="w"><b>${esc(m.model || m.id)}</b><span>${esc(m.id)} · ${esc(m.year || '-')} · ECU ${esc(m.ecu || '-')}</span></div></div>`).join('')
+   : '<div class="empty">ยังไม่มีรุ่นในคลัง — เพิ่มรุ่นทางซ้ายก่อน</div>';
+ libHead();
+}
+function libHead() {
+ const m = libs.find(x => x.id === selLib);
+ $('#libUp').classList.toggle('hide', !m);
+ $('#libHead').innerHTML = m ? `<div class="chd"><b>${esc(m.model || m.id)}</b><span class="dim">${esc(m.id)} · ${esc(m.year || '-')} · ECU ${esc(m.ecu || '-')}${m.note ? ' · ' + esc(m.note) : ''}</span><button class="b s" id="lmEdit">แก้ไขรุ่น</button><button class="b s o" id="lmDel">ลบรุ่นนี้</button></div>`
+   : '<div class="empty">เลือกรุ่นทางซ้ายเพื่อดูไฟล์และอัปโหลด</div>';
+}
+function libPick(id) {
+ selLib = id; libVers = []; libDraw(); libVerDraw(); libUsersDraw(); say('#lbMsg', '');
+ if (id) libVersLoad();
+}
+function libVerDraw() {
+ $('#libVN').textContent = libVers.length + ' เวอร์ชัน';
+ $('#libVers').innerHTML = libVers.length ? libVers.map(v => `<div class="gmi"><div class="w"><b>${esc(v.label || '-')}</b><span>${v.bin ? 'BIN ' + esc(v.bin.name) + ' ' + libKb(v.bin.size) : ''}${v.xdf ? ' · XDF ' + esc(v.xdf.name) + ' ' + libKb(v.xdf.size) : ''}</span><span>${v.audience === 'all' ? 'ลูกค้าทุกคนที่อนุมัติ' : 'เลือกเฉพาะ ' + (v.uids || []).length + ' คน'}</span>${v.note ? '<span>' + esc(v.note) + '</span>' : ''}</div><button class="b s o" data-lvdel="${esc(v.id)}">ลบ</button></div>`).join('')
+   : '<div class="empty">ยังไม่มีเวอร์ชัน</div>';
+}
+async function libVersLoad() {
+ const mid = selLib; if (!mid) return;
+ try { const s = await getDocs(collection(db, 'library', mid, 'versions')); if (mid !== selLib) return; libVers = s.docs.map(d => ({id: d.id, ...d.data()})).sort((a, b) => ms(b.at) - ms(a.at)); }
+ catch (e) { libVers = []; say('#lbMsg', 'โหลดเวอร์ชันไม่ได้ (' + ERRC(e) + ')', 'err'); }
+ libVerDraw();
+}
+function libUsersDraw() {
+ $('#lbUsers').innerHTML = users.length ? users.map(u => `<label><input type="checkbox" value="${esc(u.uid)}"> ${esc(nameOf(u.uid))}</label>`).join('') : '<div class="dim">ยังไม่มีลูกค้า</div>';
+}
+$('#libList').onclick = e => { const b = e.target.closest('[data-lib]'); if (b) libPick(b.dataset.lib); };
+$('#libHead').onclick = e => {
+ if (e.target.closest('#lmEdit')) { const m = libs.find(x => x.id === selLib); if (!m) return; $('#lmId').value = m.id; $('#lmId').disabled = true; $('#lmName').value = m.model || ''; $('#lmYear').value = m.year || ''; $('#lmEcu').value = m.ecu || ''; $('#lmNote').value = m.note || ''; scrollTo(0, 0); }
+ if (e.target.closest('#lmDel')) libDelModel(selLib);
+};
+$('#lmGo').onclick = async () => {
+ const id = $('#lmId').disabled ? selLib : $('#lmId').value.trim().toUpperCase(), name = $('#lmName').value.trim();
+ if (!FF.okName(id)) return say('#lmMsg', 'ชื่อไฟล์ต้องเป็น A-Z หรือ 0-9 ไม่เกิน 8 ตัว', 'err');
+ if (!name) return say('#lmMsg', 'ใส่ชื่อรุ่น', 'err');
+ const btn = $('#lmGo'); btn.disabled = true;
+ try {
+  await setDoc(doc(db, 'library', id), {model: name.slice(0, 60), year: $('#lmYear').value.trim().slice(0, 20), ecu: $('#lmEcu').value.trim().slice(0, 40), note: $('#lmNote').value.trim().slice(0, 300), at: serverTimestamp()}, {merge: true});
+  say('#lmMsg', 'บันทึกรุ่น ' + id + ' แล้ว', 'ok');
+  $('#lmId').value = ''; $('#lmId').disabled = false; $('#lmName').value = ''; $('#lmYear').value = ''; $('#lmEcu').value = ''; $('#lmNote').value = '';
+  libPick(id);
+ } catch (e) { say('#lmMsg', 'บันทึกไม่สำเร็จ (' + ERRC(e) + ')', 'err'); }
+ btn.disabled = false;
+};
+$('#lbAud').onchange = () => $('#lbSome').classList.toggle('hide', $('#lbAud').value !== 'some');
+async function libDelVer(mid, vid) {
+ const refs = (await getDocs(collection(db, 'library', mid, 'versions', vid, 'parts'))).docs.map(d => d.ref);
+ for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach(r => b.delete(r)); await b.commit(); }
+ await deleteDoc(doc(db, 'library', mid, 'versions', vid));
+}
+async function libDelModel(id) {
+ if (!id || !confirm('ลบรุ่น ' + id + ' และไฟล์ทุกเวอร์ชันของรุ่นนี้ออกจากคลัง?\nลูกค้าจะไม่เห็นอีก')) return;
+ try {
+  for (const v of (await getDocs(collection(db, 'library', id, 'versions'))).docs) await libDelVer(id, v.id);
+  await deleteDoc(doc(db, 'library', id)); libPick(''); say('#lmMsg', 'ลบรุ่นแล้ว', 'ok');
+ } catch (e) { say('#lmMsg', 'ลบไม่สำเร็จ (' + ERRC(e) + ')', 'err'); }
+}
+$('#libVers').onclick = async e => {
+ const b = e.target.closest('[data-lvdel]'); if (!b || !selLib) return;
+ if (!confirm('ลบเวอร์ชันนี้ออกจากคลัง?')) return;
+ try { await libDelVer(selLib, b.dataset.lvdel); await libVersLoad(); say('#lbMsg', 'ลบเวอร์ชันแล้ว', 'ok'); }
+ catch (x) { say('#lbMsg', 'ลบไม่สำเร็จ (' + ERRC(x) + ')', 'err'); }
+};
+$('#lbGo').onclick = async () => {
+ const mid = selLib; if (!mid) return;
+ const bf = $('#lbFile').files[0], xf = $('#lxFile').files[0];
+ if (!bf) return say('#lbMsg', 'เลือกไฟล์ BIN ก่อน', 'err');
+ if (!FF.haveGzip()) return say('#lbMsg', 'เบราว์เซอร์นี้บีบอัดไฟล์ไม่ได้ — ใช้ Chrome, Edge หรือ Safari รุ่นใหม่', 'err');
+ if (bf.size > FF.LIB_MAX.bin) return say('#lbMsg', 'ไฟล์ BIN ใหญ่เกิน 4 MB', 'err');
+ if (xf && xf.size > FF.LIB_MAX.xdf) return say('#lbMsg', 'ไฟล์ XDF ใหญ่เกิน 8 MB', 'err');
+ const aud = $('#lbAud').value;
+ const uids = aud === 'some' ? [...$('#lbUsers').querySelectorAll('input:checked')].map(i => i.value) : [];
+ if (aud === 'some' && !uids.length) return say('#lbMsg', 'ติ๊กเลือกลูกค้าอย่างน้อย 1 คน', 'err');
+ const vid = 'v' + Date.now().toString(36);
+ const ver = {label: $('#lbLabel').value.trim().slice(0, 60) || 'เวอร์ชันใหม่', note: $('#lbNote').value.trim().slice(0, 500), audience: aud, uids, at: serverTimestamp(), bin: null, xdf: null};
+ const jobs = [['bin', bf, mid + '.BIN']]; if (xf) jobs.push(['xdf', xf, mid + '.XDF']);
+ const btn = $('#lbGo'); btn.disabled = true;
+ try {
+  for (const [k, f, name] of jobs) {
+   say('#lbMsg', k.toUpperCase() + ': กำลังบีบอัด...', 'ok');
+   const raw = new Uint8Array(await f.arrayBuffer()), z = await FF.gzip(raw), parts = FF.cut(z);
+   for (let i = 0; i < parts.length; i += 6) {
+    const b = writeBatch(db);
+    parts.slice(i, i + 6).forEach((p, j) => b.set(doc(db, 'library', mid, 'versions', vid, 'parts', k + String(i + j).padStart(4, '0')), {k, i: i + j, d: FF.b64(p)}));
+    await b.commit();
+    say('#lbMsg', k.toUpperCase() + ' ส่งขึ้นคลัง ' + Math.min(i + 6, parts.length) + '/' + parts.length + ' ส่วน', 'ok');
+   }
+   ver[k] = {name, size: raw.length, gz: z.length, parts: parts.length};
+  }
+  await setDoc(doc(db, 'library', mid), {at: serverTimestamp()}, {merge: true});
+  await setDoc(doc(db, 'library', mid, 'versions', vid), ver);   // the version shows to customers only from here on
+  say('#lbMsg', 'อัปโหลดเข้าคลังแล้ว ✓ (' + ver.label + ')', 'ok');
+  $('#lbFile').value = ''; $('#lxFile').value = ''; $('#lbLabel').value = ''; $('#lbNote').value = '';
+  libVersLoad();
+ } catch (e) {
+  try { await libDelVer(mid, vid); } catch (x) {}
+  say('#lbMsg', 'อัปโหลดไม่สำเร็จ (' + ERRC(e) + ') — ยังไม่มีอะไรเข้าคลัง', 'err');
+ }
+ btn.disabled = false;
+};
