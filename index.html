@@ -157,6 +157,27 @@ button:focus-visible,.kind:focus-visible{outline:2px solid #9fb4ff;outline-offse
 .attf{display:inline-block;margin:4px 0;background:#0e0e14;color:inherit;border:1px solid #2a2a36;border-radius:10px;padding:6px 10px;cursor:pointer;font:inherit}
 .attb{cursor:pointer}
 .attb input{display:none}
+/* library upload */
+.lqd{display:flex;flex-direction:column;align-items:center;gap:4px;padding:22px 14px;border:2px dashed #3a3a46;border-radius:14px;background:#0c0c0f;text-align:center;transition:border-color .2s,background .2s,transform .2s}
+.lqd b{font-size:16px}.lqd>span{color:var(--dim);font-size:13.5px}.lqd.on{border-color:var(--red2);background:#1a0a0d;transform:scale(1.006)}
+.lqa{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:#1b1b21;font-size:20px;transition:transform .25s,background .25s}.lqd.on .lqa{background:var(--red);transform:translateY(-5px)}
+.lqp{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;justify-content:center}
+.lqpick{position:relative;display:inline-flex;align-items:center;padding:9px 16px;border:1px solid var(--line2);border-radius:10px;background:#18181d;font-weight:800;font-size:14px;cursor:pointer}.lqpick.r{background:var(--red);border-color:var(--red)}.lqpick.s{padding:5px 11px;font-size:12px}
+.lqpick input{position:absolute;width:1px;height:1px;opacity:0}.lqpick:focus-within{outline:2px solid #fff;outline-offset:2px}
+.lqt{position:relative;overflow:hidden;width:54px;height:54px;flex:none;border-radius:13px;display:grid;place-items:center;background:#1b1b21;font:800 italic 17px var(--num)}.lqt.s{width:42px;height:42px;font-size:14px;border-radius:11px}
+.lqt::before{content:"";position:absolute;left:-6px;right:-6px;bottom:0;height:8px;background:repeating-linear-gradient(115deg,var(--red) 0 7px,transparent 7px 12px)}
+.lq{display:flex;gap:12px;padding:12px;margin-top:10px;border:1px solid var(--line2);border-radius:14px;background:#0b0b0e;animation:lqi .3s cubic-bezier(.2,.8,.3,1) both}
+@keyframes lqi{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.lq.bad{border-color:#6a1d25}.lq.done{border-color:#1d5a33;background:#0c1d13}
+.lqm{flex:1;min-width:0}.lqh{display:flex;gap:8px;align-items:center;margin-bottom:4px}.lqh b{flex:1;min-width:0;word-break:break-all}
+.lqc{display:inline-block;margin:0 5px 5px 0;padding:2px 9px;border-radius:8px;font-size:12px;font-weight:700;background:#1d1d23;color:#b9b9c4}.lqc.g{background:#123a22;color:#8ff0b3}.lqc.y{background:#3a2c0c;color:#ffcf7a}.lqc.r{background:#3d0f14;color:#ff9aa2}.lqc.c{background:#0d2a38;color:#9fe3ff}
+.lqf{display:grid;grid-template-columns:2fr 1.1fr 1.4fr 1fr 1.2fr;gap:8px;margin-top:4px}.lqf label{font-size:12px;color:var(--dim);font-weight:700}.lqf input{margin-top:3px;padding:7px 9px}.lqf input:disabled{opacity:.55}
+.lqb{height:5px;border-radius:3px;background:#1a1a1f;overflow:hidden;margin-top:9px}.lqb i{display:block;height:100%;background:linear-gradient(90deg,var(--red),#ff7a40);transition:width .4s}.lq.done .lqb i{background:var(--ok)}
+.lqe{font-size:13px;font-weight:700;margin-top:4px}.lqe:empty{display:none}
+.lqo{display:grid;grid-template-columns:1fr 2fr;gap:12px;margin-top:14px}.lqn{display:flex;gap:9px;align-items:center;margin:0 0 12px;font-size:14px;font-weight:700;cursor:pointer}
+.lvw{flex:1 0 100%;border-top:1px solid var(--line);margin-top:6px;padding-top:6px;font-size:13px}.lvw div{display:flex;justify-content:space-between;gap:10px;padding:3px 0}.lvw span{color:var(--dim)}
+@media(max-width:760px){.lqf{grid-template-columns:1fr 1fr}.lqf label:first-child{grid-column:1/-1}.lqo{grid-template-columns:1fr}.lq>.lqt{display:none}}
+@media(prefers-reduced-motion:reduce){.lq{animation:none}.lqd,.lqa{transition:none}}
 </style></head>
 <body>
 <header>
@@ -307,33 +328,36 @@ button:focus-visible,.kind:focus-visible{outline:2px solid #9fb4ff;outline-offse
 
 <!-- ================= library: BIN + XDF of every model (customers download them in the app) ================= -->
 <section id="t-lib" class="hide">
+ <div class="card"><h2>เพิ่มไฟล์เข้าคลัง</h2>
+  <div class="lqd" id="lqDrop"><div class="lqa" aria-hidden="true">⬆</div><b>ลากไฟล์หรือทั้งโฟลเดอร์มาวางที่นี่</b><span>หลายรุ่นพร้อมกันได้ ระบบจับคู่ BIN + XDF ตรวจไฟล์ และกรอกชื่อรุ่นให้เอง</span>
+   <div class="lqp"><label class="lqpick r">เลือกไฟล์<input type="file" id="lqFiles" multiple accept=".bin,.xdf,.xml"></label><label class="lqpick">เลือกทั้งโฟลเดอร์<input type="file" id="lqDir" webkitdirectory multiple></label></div></div>
+  <div id="lqBox" class="hide">
+   <div id="lqList"></div><datalist id="libTpl"></datalist>
+   <div class="lqo">
+    <div class="f"><label for="lbAud">ใครเห็นได้</label><select id="lbAud"><option value="all">ลูกค้าทุกคนที่ได้รับอนุมัติ</option><option value="some">เลือกเฉพาะบางคน</option></select></div>
+    <div class="f"><label for="lbNote">รายละเอียดที่ลูกค้าเห็น (ไม่บังคับ)</label><input id="lbNote" maxlength="500"></div>
+   </div>
+   <div class="f hide" id="lbSome"><label>เลือกลูกค้า</label><div class="picks" id="lbUsers"></div></div>
+   <label class="lqn"><input type="checkbox" id="lqNews" checked> <span id="lqNT">ประกาศให้ลูกค้ารู้</span></label>
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="b r" id="lqGo">อัปโหลดเข้าคลัง</button><button class="b" id="lqClr">ล้างรายการ</button></div>
+  </div>
+  <div class="msg" id="lqMsg"></div>
+ </div>
  <div class="grid2">
   <div class="card"><h2>รุ่นในคลัง <span class="r dim" id="libN"></span></h2>
+   <input id="libQ" placeholder="ค้นหารุ่น ปี หรือรหัส ECU" style="margin-bottom:8px">
    <div id="libList"><div class="empty">กำลังโหลด...</div></div>
-   <h2 style="margin-top:16px">เพิ่มรุ่นใหม่ / แก้ชื่อรุ่น</h2>
-   <div class="dim" style="font-size:12px;margin-bottom:8px">ชื่อไฟล์ในเกจ = ชื่อที่ใช้ตั้งไฟล์ BIN/XDF (A-Z 0-9 ไม่เกิน 8 ตัว) ตั้งแล้วแก้ไม่ได้ ถ้าต้องการใหม่ให้เพิ่มเป็นรุ่นใหม่</div>
-   <div class="f"><label for="lmId">ชื่อไฟล์ในเกจ</label><input id="lmId" maxlength="8" placeholder="เช่น CLK160A" style="text-transform:uppercase"></div>
-   <div class="f"><label for="lmName">ชื่อรุ่น</label><input id="lmName" maxlength="60" placeholder="เช่น Honda Click 160 2023"></div>
-   <div class="f"><label for="lmYear">ปี</label><input id="lmYear" maxlength="20" placeholder="เช่น 2023-2025"></div>
-   <div class="f"><label for="lmEcu">รหัส ECU (ไม่บังคับ)</label><input id="lmEcu" maxlength="40" placeholder="เช่น รหัสจาก ECM ID"></div>
-   <div class="f"><label for="lmNote">หมายเหตุ</label><textarea id="lmNote" maxlength="300"></textarea></div>
-   <button class="b r" id="lmGo">บันทึกรุ่น</button><div class="msg" id="lmMsg"></div>
   </div>
-  <div class="card">
-   <div id="libHead"><div class="empty">เลือกรุ่นทางซ้ายเพื่อดูไฟล์และอัปโหลด</div></div>
-   <div id="libUp" class="hide">
-    <h2>อัปโหลดไฟล์ของรุ่นนี้</h2>
-    <div class="dim" style="font-size:12px;margin-bottom:8px">ไฟล์ BIN จำเป็น · XDF ไม่บังคับ (ถ้ามีคู่กัน ลงพร้อมกันในครั้งเดียว) · ระบบบีบอัดและแบ่งไฟล์ให้เอง · อัปโหลดไม่สำเร็จจะไม่มีอะไรเข้าคลัง</div>
-    <div class="f"><label for="lbFile">ไฟล์ BIN (ไม่เกิน 4 MB)</label><input type="file" id="lbFile" accept=".bin,application/octet-stream"></div>
-    <div class="f"><label for="lxFile">ไฟล์ XDF (ไม่เกิน 8 MB · ไม่บังคับ)</label><input type="file" id="lxFile" accept=".xdf,.xml,text/xml"></div>
-    <div class="f"><label for="lbLabel">ชื่อเวอร์ชัน</label><input id="lbLabel" maxlength="60" placeholder="เช่น ต้นฉบับ / จูนแรง v2"></div>
-    <div class="f"><label for="lbNote">รายละเอียดที่ลูกค้าเห็น</label><textarea id="lbNote" maxlength="500"></textarea></div>
-    <div class="f"><label for="lbAud">ใครเห็นได้</label><select id="lbAud"><option value="all">ลูกค้าทุกคนที่ได้รับอนุมัติ</option><option value="some">เลือกเฉพาะบางคน</option></select></div>
-    <div class="f hide" id="lbSome"><label>เลือกลูกค้า</label><div class="picks" id="lbUsers"></div></div>
-    <button class="b r" id="lbGo">⬆ อัปโหลดเข้าคลัง</button><div class="msg" id="lbMsg"></div>
+  <div class="card"><h2>ไฟล์ของรุ่น <span class="r dim" id="libVN"></span></h2>
+   <div id="libHead"><div class="empty">เลือกรุ่นทางซ้ายเพื่อดูไฟล์และยอดดาวน์โหลด</div></div>
+   <div id="lmForm" class="hide">
+    <div class="f"><label for="lmName">ชื่อรุ่น</label><input id="lmName" list="libTpl" maxlength="60"></div>
+    <div class="f"><label for="lmYear">ปี</label><input id="lmYear" maxlength="20"></div>
+    <div class="f"><label for="lmEcu">รหัส ECU</label><input id="lmEcu" maxlength="40"></div>
+    <div class="f"><label for="lmNote">หมายเหตุที่ลูกค้าเห็น</label><textarea id="lmNote" maxlength="300"></textarea></div>
+    <button class="b r" id="lmGo">บันทึกข้อมูลรุ่น</button><div class="msg" id="lmMsg"></div>
    </div>
-   <h2 style="margin-top:16px">เวอร์ชันในรุ่นนี้ <span class="r dim" id="libVN"></span></h2>
-   <div id="libVers"></div>
+   <div id="libVers"></div><div class="msg" id="lbMsg"></div>
   </div>
  </div>
 </section>
@@ -432,6 +456,6 @@ button:focus-visible,.kind:focus-visible{outline:2px solid #9fb4ff;outline-offse
  <div class="msg" id="mMsg"></div>
 </div></div>
 <div id="kmod" class="hide"><div class="card"></div></div>
-<script type="module" src="admin.js?v=62"></script>
+<script type="module" src="admin.js?v=63"></script>
 </body>
 </html>
