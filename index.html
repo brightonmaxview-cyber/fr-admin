@@ -153,8 +153,11 @@ header .who{margin-left:auto}
 .st{display:flex;gap:10px;align-items:center;padding:5px 2px;font-size:14px}.st i{font-style:normal;width:18px;text-align:center;color:var(--warn)}.st.ok i{color:var(--ok)}.st.err i{color:var(--red2)}.st em{margin-left:auto;font-style:normal;color:var(--dim);font-family:var(--num)}.st.ok span{color:#b9b9c2}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 10px}.two label{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer;padding:4px 0}
 button:focus-visible,.kind:focus-visible{outline:2px solid #9fb4ff;outline-offset:2px}
-</style>
-</head>
+.attimg{display:block;max-width:240px;max-height:280px;border-radius:10px;margin:4px 0;cursor:pointer}
+.attf{display:inline-block;margin:4px 0;background:#0e0e14;color:inherit;border:1px solid #2a2a36;border-radius:10px;padding:6px 10px;cursor:pointer;font:inherit}
+.attb{cursor:pointer}
+.attb input{display:none}
+</style></head>
 <body>
 <header>
  <div class="brand"><i></i><b>FEEL <em>RACING</em></b><span>ADMIN</span></div>
@@ -177,6 +180,7 @@ button:focus-visible,.kind:focus-visible{outline:2px solid #9fb4ff;outline-offse
  <button data-t="keys">คีย์เกจ</button>
  <button data-t="feat">ฟีเจอร์พิเศษ</button>
  <button data-t="up">ปล่อยอัปเดต</button>
+ <button data-t="lib">คลังไฟล์</button>
  <div class="ng">ระบบ</div>
  <button data-t="sec">ความปลอดภัย</button>
 </nav><main>
@@ -241,7 +245,7 @@ button:focus-visible,.kind:focus-visible{outline:2px solid #9fb4ff;outline-offse
   <div class="card">
    <div class="chd"><b>👥 แชทกลุ่ม Smart Gauge</b><span class="dim">สมาชิกที่อนุมัติแล้วเห็นทุกคน · ข้อความของร้านมีป้าย “ร้าน” · ลบข้อความได้</span></div>
    <div class="cv" id="gv"></div>
-   <div class="cin"><textarea id="gTx" maxlength="1000" placeholder="พิมพ์ในนามร้าน FEEL RACING... (Enter = ส่ง · Shift+Enter = ขึ้นบรรทัดใหม่)"></textarea><button class="b r" id="gGo">ส่ง</button></div>
+   <div class="cin"><label class="b s attb" title="แนบรูปหรือไฟล์">📎<input type="file" id="gFile" accept="image/*,application/pdf,.xdf,.bin,.txt,.zip" hidden></label><textarea id="gTx" maxlength="1000" placeholder="พิมพ์ในนามร้าน FEEL RACING... (Enter = ส่ง · Shift+Enter = ขึ้นบรรทัดใหม่)"></textarea><button class="b r" id="gGo">ส่ง</button></div>
    <div class="msg" id="gMsg"></div>
   </div>
  </div>
@@ -258,7 +262,7 @@ button:focus-visible,.kind:focus-visible{outline:2px solid #9fb4ff;outline-offse
    <div class="cv" id="cv"></div>
    <div id="chBox" class="hide">
     <div class="qr" id="qr"></div>
-    <div class="cin"><textarea id="chTx" maxlength="2000" placeholder="พิมพ์ข้อความ... (Enter = ส่ง · Shift+Enter = ขึ้นบรรทัดใหม่)"></textarea><button class="b r" id="chGo">ส่ง</button></div>
+    <div class="cin"><label class="b s attb" title="แนบรูปหรือไฟล์">📎<input type="file" id="chFile" accept="image/*,application/pdf,.xdf,.bin,.txt,.zip" hidden></label><textarea id="chTx" maxlength="2000" placeholder="พิมพ์ข้อความ... (Enter = ส่ง · Shift+Enter = ขึ้นบรรทัดใหม่)"></textarea><button class="b r" id="chGo">ส่ง</button></div>
     <div class="msg" id="chMsg"></div>
    </div>
   </div>
@@ -299,6 +303,39 @@ button:focus-visible,.kind:focus-visible{outline:2px solid #9fb4ff;outline-offse
   <button class="b r" id="uGo">🚀 ปล่อยอัปเดต</button><div class="msg" id="uMsg"></div>
  </div>
  <div class="card"><h2>อัปเดตที่ปล่อยแล้ว</h2><div id="rels"><div class="empty">ยังไม่มี</div></div></div>
+</section>
+
+<!-- ================= library: BIN + XDF of every model (customers download them in the app) ================= -->
+<section id="t-lib" class="hide">
+ <div class="grid2">
+  <div class="card"><h2>รุ่นในคลัง <span class="r dim" id="libN"></span></h2>
+   <div id="libList"><div class="empty">กำลังโหลด...</div></div>
+   <h2 style="margin-top:16px">เพิ่มรุ่นใหม่ / แก้ชื่อรุ่น</h2>
+   <div class="dim" style="font-size:12px;margin-bottom:8px">ชื่อไฟล์ในเกจ = ชื่อที่ใช้ตั้งไฟล์ BIN/XDF (A-Z 0-9 ไม่เกิน 8 ตัว) ตั้งแล้วแก้ไม่ได้ ถ้าต้องการใหม่ให้เพิ่มเป็นรุ่นใหม่</div>
+   <div class="f"><label for="lmId">ชื่อไฟล์ในเกจ</label><input id="lmId" maxlength="8" placeholder="เช่น CLK160A" style="text-transform:uppercase"></div>
+   <div class="f"><label for="lmName">ชื่อรุ่น</label><input id="lmName" maxlength="60" placeholder="เช่น Honda Click 160 2023"></div>
+   <div class="f"><label for="lmYear">ปี</label><input id="lmYear" maxlength="20" placeholder="เช่น 2023-2025"></div>
+   <div class="f"><label for="lmEcu">รหัส ECU (ไม่บังคับ)</label><input id="lmEcu" maxlength="40" placeholder="เช่น รหัสจาก ECM ID"></div>
+   <div class="f"><label for="lmNote">หมายเหตุ</label><textarea id="lmNote" maxlength="300"></textarea></div>
+   <button class="b r" id="lmGo">บันทึกรุ่น</button><div class="msg" id="lmMsg"></div>
+  </div>
+  <div class="card">
+   <div id="libHead"><div class="empty">เลือกรุ่นทางซ้ายเพื่อดูไฟล์และอัปโหลด</div></div>
+   <div id="libUp" class="hide">
+    <h2>อัปโหลดไฟล์ของรุ่นนี้</h2>
+    <div class="dim" style="font-size:12px;margin-bottom:8px">ไฟล์ BIN จำเป็น · XDF ไม่บังคับ (ถ้ามีคู่กัน ลงพร้อมกันในครั้งเดียว) · ระบบบีบอัดและแบ่งไฟล์ให้เอง · อัปโหลดไม่สำเร็จจะไม่มีอะไรเข้าคลัง</div>
+    <div class="f"><label for="lbFile">ไฟล์ BIN (ไม่เกิน 4 MB)</label><input type="file" id="lbFile" accept=".bin,application/octet-stream"></div>
+    <div class="f"><label for="lxFile">ไฟล์ XDF (ไม่เกิน 8 MB · ไม่บังคับ)</label><input type="file" id="lxFile" accept=".xdf,.xml,text/xml"></div>
+    <div class="f"><label for="lbLabel">ชื่อเวอร์ชัน</label><input id="lbLabel" maxlength="60" placeholder="เช่น ต้นฉบับ / จูนแรง v2"></div>
+    <div class="f"><label for="lbNote">รายละเอียดที่ลูกค้าเห็น</label><textarea id="lbNote" maxlength="500"></textarea></div>
+    <div class="f"><label for="lbAud">ใครเห็นได้</label><select id="lbAud"><option value="all">ลูกค้าทุกคนที่ได้รับอนุมัติ</option><option value="some">เลือกเฉพาะบางคน</option></select></div>
+    <div class="f hide" id="lbSome"><label>เลือกลูกค้า</label><div class="picks" id="lbUsers"></div></div>
+    <button class="b r" id="lbGo">⬆ อัปโหลดเข้าคลัง</button><div class="msg" id="lbMsg"></div>
+   </div>
+   <h2 style="margin-top:16px">เวอร์ชันในรุ่นนี้ <span class="r dim" id="libVN"></span></h2>
+   <div id="libVers"></div>
+  </div>
+ </div>
 </section>
 
 <!-- ================= contact channels ================= -->
@@ -395,6 +432,6 @@ button:focus-visible,.kind:focus-visible{outline:2px solid #9fb4ff;outline-offse
  <div class="msg" id="mMsg"></div>
 </div></div>
 <div id="kmod" class="hide"><div class="card"></div></div>
-<script type="module" src="admin.js?v=61"></script>
+<script type="module" src="admin.js?v=62"></script>
 </body>
 </html>
