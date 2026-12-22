@@ -198,6 +198,27 @@ main tbody tr:hover{background:#1c293c}
 main input,main select,main textarea{background:#0c1420;border-color:#33455d}
 @media(min-width:960px){main{padding:24px}#nav button.on{box-shadow:inset 3px 0 var(--red2)}}
 </style>
+<style>
+body{background:#0b0f16}
+header{background:#10151e;padding-block:14px}
+#nav{background:#10151e}
+#nav .ng{color:#96a6be;letter-spacing:.4px}
+#nav button.on{background:#36212c;color:#fff}
+#t-dash .overview{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px;background:linear-gradient(115deg,#182032 40%,#46202c);border:1px solid #443342;padding:22px;border-radius:16px}
+.overview small{color:#ff8c94;font:700 12px var(--num);letter-spacing:2px}
+.overview h1{font-size:26px;line-height:1.5}
+#t-dash .stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
+#t-dash .stat{display:flex;flex-direction:column-reverse;align-items:start;gap:10px;justify-content:space-between;background:#141e2b;border-radius:14px;border:1px solid #2b384a;padding:16px;cursor:pointer}
+#t-dash .stat span{color:#b9c8dc;font-size:13px}
+#t-dash .stat b{font-size:32px}
+#t-dash .stat:hover{border-color:#67c9ef}
+#t-dash .stat:nth-child(3),#t-dash .stat:nth-child(4){background:#251e21;border-color:#4c3631}
+#t-dash .stat:last-child{grid-column:span 2}
+#t-dash .card{border-radius:15px;background:#131c29}
+#t-dash .card h2{padding-bottom:12px;border-bottom:1px solid #2c394d}
+#t-dash .grid2{gap:14px}
+@media(max-width:720px){#t-dash .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#t-dash .stat{padding:12px}#t-dash .overview{padding:16px}.overview h1{font-size:21px}}
+</style>
 </head>
 <body>
 <header>
@@ -235,6 +256,8 @@ main input,main select,main textarea{background:#0c1420;border-color:#33455d}
 
 <!-- ================= dashboard ================= -->
 <section id="t-dash" class="hide">
+ <div class="overview"><div><small>FEEL RACING / ADMIN</small><h1>ภาพรวมร้านและเกจ</h1></div>
+ <div><button class="b" data-go="chat">แชทรอตอบ</button> <button class="b r" data-go="appr">ตรวจคำขอเกจ</button></div></div>
  <div class="stats">
   <div class="stat" data-go="cust"><b id="dAll">-</b><span>ลูกค้าทั้งหมด</span></div>
   <div class="stat" data-go="cust"><b id="dOn" class="ok">-</b><span>ออนไลน์ตอนนี้</span></div>
