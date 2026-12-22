@@ -178,7 +178,27 @@ button:focus-visible,.kind:focus-visible{outline:2px solid #9fb4ff;outline-offse
 .lvw{flex:1 0 100%;border-top:1px solid var(--line);margin-top:6px;padding-top:6px;font-size:13px}.lvw div{display:flex;justify-content:space-between;gap:10px;padding:3px 0}.lvw span{color:var(--dim)}
 @media(max-width:760px){.lqf{grid-template-columns:1fr 1fr}.lqf label:first-child{grid-column:1/-1}.lqo{grid-template-columns:1fr}.lq>.lqt{display:none}}
 @media(prefers-reduced-motion:reduce){.lq{animation:none}.lqd,.lqa{transition:none}}
-</style></head>
+</style><style>
+:root{--bg:#0b1019;--card:#141d2b;--card2:#101824;--line:#263447;--line2:#384960;--dim:#a8b7cb;--cy:#61d6ff;--red2:#ff6069}
+body{background:var(--bg);font-variant-numeric:tabular-nums}
+header{background:#0f1622f5;border-bottom:1px solid var(--line)}
+#nav button{color:#b6c4d7;border-radius:8px;letter-spacing:0}
+#nav button.on{background:#39212d;color:white;border-color:#703343}
+.card{background:var(--card);border-radius:12px}
+.card h2{letter-spacing:.2px;font-size:15px;color:#ecf2ff}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+@media(hover:hover){#nav button:hover,.tb:hover{background-color:#263449;color:white}}
+#nav{background:#101722}
+#nav button{min-height:40px}
+main .card{padding:clamp(13px,1.5vw,22px)}
+main .card h2{margin-bottom:15px}
+main th{background:#192537;color:#c0d3ea}
+main td{border-color:#28384d}
+main tbody tr:hover{background:#1c293c}
+main input,main select,main textarea{background:#0c1420;border-color:#33455d}
+@media(min-width:960px){main{padding:24px}#nav button.on{box-shadow:inset 3px 0 var(--red2)}}
+</style>
+</head>
 <body>
 <header>
  <div class="brand"><i></i><b>FEEL <em>RACING</em></b><span>ADMIN</span></div>
