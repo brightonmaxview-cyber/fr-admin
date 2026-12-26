@@ -36,7 +36,7 @@ $('#out').onclick = () => signOut(auth);
 
 let unsub = [];
 onAuthStateChanged(auth, u => {
- unsub.forEach(f => f()); unsub = []; chatClose();
+ unsub.forEach(f => f()); unsub = []; chatClose(); clearInbox();
  const ok = u && u.uid === ADMIN_UID;
  if (u && !ok) { say('#lmsg', 'บัญชีนี้ไม่ใช่แอดมิน', 'err'); signOut(auth); return; }
  $('#login').classList.toggle('hide', !!ok); document.body.classList.toggle('in', !!ok);
@@ -53,7 +53,7 @@ onAuthStateChanged(auth, u => {
  live(doc(db, 'settings', 'contact'), s => { if (!ctDirty) { ctItems = s.exists() && Array.isArray(s.data().items) ? s.data().items.map(x => ({...x})) : []; ctRows(); } });
  live(collection(db, 'releases'), s => { rels = s.docs.map(d => ({id: d.id, ...d.data()})); relDraw(); dash(); });
  live(collection(db, 'news'), s => { news = s.docs.map(d => ({id: d.id, ...d.data()})); newsList(); dash(); });
- live(collection(db, 'chats'), s => { chats = s.docs.map(d => ({uid: d.id, ...d.data()})); threads(); dash(); chatMarkRead(); });
+ live(collection(db, 'chats'), s => { chats = s.docs.map(d => ({uid: d.id, ...d.data()})); threads(); dash(); chatMarkRead(); inboxPeople(); });
  // gauge check (who may use the app), gauge owners, group chat
  live(collection(db, 'access'), s => { rulesOld = false; access = {}; s.docs.forEach(d => access[d.id] = d.data()); draw(); gmDraw(); }, rulesErr);
  live(collection(db, 'chips'), s => { chips = {}; s.docs.forEach(d => chips[d.id] = d.data()); draw(); }, rulesErr);
@@ -598,6 +598,7 @@ async function attFrom(f) {
  return {k: 'file', n: f.name.slice(0, 120), t: (f.type || 'application/octet-stream').slice(0, 60), s: f.size, d: FF.b64(new Uint8Array(await f.arrayBuffer()))};
 }
 function attHtml(m, pre) {
+ if(pre==='c'&&m.att?.k==='file'&&/^application\/frpart-/.test(m.att.t))return '<small>📎 '+esc(m.att.n)+' · เปิดในคลังไฟล์ › ไฟล์จากลูกค้า</small>';
  if (!m.att) return '';
  const key = pre + m.id; attMap.set(key, m.att);
  return m.att.k === 'img'
@@ -885,3 +886,97 @@ $('#libVers').onclick = async e => {
   await libVersLoad(); say('#lbMsg', 'ลบเวอร์ชันแล้ว', 'ok'); }
  catch (x) { say('#lbMsg', 'ลบไม่สำเร็จ (' + ERRC(x) + ')', 'err'); }
 };
+
+
+// Private customer attachments. Only fetch files after the admin selects a conversation.
+let inboxRun=0,inboxFiles=[]
+function clearInbox(){
+ inboxRun++
+ inboxFiles=[]
+ $('#inList').replaceChildren()
+ $('#inUser').innerHTML='<option value="">เลือกลูกค้าเพื่อดูไฟล์</option>'
+ $('#inStatus').textContent=''
+ $('#inQ').value=''
+}
+function inboxPeople(){
+ const sel=$('#inUser'),previous=sel.value
+ sel.innerHTML='<option value="">เลือกลูกค้าเพื่อดูไฟล์</option>'+chats.slice().sort((a,b)=>ms(b.lastAt)-ms(a.lastAt)).map(c=>
+  '<option value="'+esc(c.uid)+'">'+esc(emailOf(c.uid))+(c.lastFrom==='user'&&String(c.lastText).startsWith('📎')?' · '+esc(c.lastText):'')+'</option>').join('')
+ if(previous){
+  sel.value=previous
+  if(!sel.value){inboxRun++;inboxFiles=[];drawInbox()}
+ }
+}
+$('#inTabs').onclick=e=>{
+ const b=e.target.closest('button')
+ if(!b)return
+ const received=b.id==='inReceived'
+ $('#inShop').hidden=received;$('#inCustomer').hidden=!received
+ for(const btn of $$('#inTabs button'))btn.setAttribute('aria-pressed',String(btn===b))
+ if(received)inboxPeople()
+}
+function collectInbox(messages){
+ const list=[],sets=new Map()
+ for(const m of messages){
+  const a=m.att
+  if(m.from!=='user'||a?.k!=='file'||!/\.(bin|xdf)$/i.test(a.n))continue
+  const row={name:a.n,at:ms(m.at),parts:[a],bytes:a.s}
+  if(!a.t.startsWith('application/frpart-')){list.push(row);continue}
+  const match=/^application\/frpart-([0-9a-f]{16})-([A-F0-9]{8})-(\d+)-(\d+)$/.exec(a.t)
+  if(!match)continue
+  const [,key,crc,index,count]=match,i=+index,n=+count
+  if(n<2||n>11||i>=n)continue
+  if(!sets.has(key))sets.set(key,{...row,parts:Array(n).fill(null),crc,bytes:0})
+  const set=sets.get(key)
+  if(set.name!==a.n||set.crc!==crc||set.parts.length!==n||set.parts[i])set.invalid=true
+  else {set.parts[i]=a;set.bytes+=a.s}
+ }
+ for(const file of sets.values()){
+  if(file.parts.includes(null)||file.bytes>4194304)file.invalid=true
+  list.push(file)
+ }
+ return list.sort((a,b)=>b.at-a.at)
+}
+function inboxBytes(file){
+ if(file.invalid||file.bytes<1||file.bytes>4194304)throw Error('incomplete')
+ const out=new Uint8Array(file.bytes)
+ let pos=0
+ for(const a of file.parts){
+  const bytes=FF.unb64(a.d)
+  if(bytes.length!==a.s)throw Error('size')
+  out.set(bytes,pos);pos+=bytes.length
+ }
+ if(pos!==file.bytes||file.crc&&FF.crc32(out)!==file.crc)throw Error('crc')
+ return out
+}
+function drawInbox(){
+ const q=$('#inQ').value.trim().toLowerCase()
+ $('#inList').innerHTML=inboxFiles.map((f,i)=>f.name.toLowerCase().includes(q)?
+  '<div class="inRow"><b>'+esc(f.name.slice(-3).toUpperCase())+'</b><div><strong>'+esc(f.name)+'</strong><small>'+attSz(f.bytes)+' · '+new Date(f.at).toLocaleString('th-TH')+'</small></div>'+
+  (f.invalid?'<small>ไฟล์ไม่ครบ</small>':'<button class="b s" data-infile="'+i+'">บันทึกไฟล์</button>')+'</div>':'').join('')
+ $('#inStatus').textContent=$('#inUser').value?($('#inList').children.length+' ไฟล์'):'เลือกลูกค้าจากรายการด้านบน'
+}
+async function loadInbox(){
+ const uid=$('#inUser').value,run=++inboxRun
+ inboxFiles=[];drawInbox()
+ if(!uid||auth.currentUser?.uid!==ADMIN_UID)return
+ $('#inStatus').textContent='กำลังโหลดไฟล์…'
+ try{
+  const snap=await getDocs(query(collection(db,'chats',uid,'messages'),where('att.k','==','file')))
+  if(inboxRun!==run||auth.currentUser?.uid!==ADMIN_UID)return
+  inboxFiles=collectInbox(snap.docs.map(d=>d.data()))
+  drawInbox()
+ }catch{if(inboxRun===run)$('#inStatus').textContent='โหลดไฟล์ไม่ได้ ตรวจอินเทอร์เน็ตและลองอีกครั้ง'}
+}
+$('#inUser').onchange=loadInbox
+$('#inRefresh').onclick=loadInbox
+$('#inQ').oninput=drawInbox
+$('#inList').onclick=e=>{
+ const b=e.target.closest('[data-infile]')
+ if(!b||auth.currentUser?.uid!==ADMIN_UID)return
+ const file=inboxFiles[+b.dataset.infile]
+ try{
+  const bytes=inboxBytes(file)
+  attSave({n:file.name.replace(/[\\/:*?"<>|\u0000-\u001f\u202a-\u202e]/g,'_'),t:'application/octet-stream',d:FF.b64(bytes)})
+ }catch{$('#inStatus').textContent='ตรวจสอบไฟล์ไม่ผ่าน ขอให้ลูกค้าส่งใหม่'}
+}

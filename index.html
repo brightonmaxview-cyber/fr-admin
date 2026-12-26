@@ -219,7 +219,25 @@ header{background:#10151e;padding-block:14px}
 #t-dash .grid2{gap:14px}
 @media(max-width:720px){#t-dash .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#t-dash .stat{padding:12px}#t-dash .overview{padding:16px}.overview h1{font-size:21px}}
 </style>
-</head>
+<style>
+:root{--bg:#0b0c12;--card:#191b25;--card2:#13141c;--line:#2c2e3b;--line2:#393a47;--red:#ff364c;--red2:#ff5066;--cy:#55f3dc;--dim:#adb0c3}
+.card{background:linear-gradient(135deg,#1b1d27,#12131b);border-radius:18px}
+#nav button.on{color:#ff6376;background:#ff364c14}
+#t-lib [hidden]{display:none!important}
+#inTabs{display:flex;margin-bottom:18px;gap:10px;border-bottom:1px solid var(--line2)}
+#inTabs button{flex:1;color:var(--dim);font:600 16px inherit;font-family:inherit;font-size:16px;cursor:pointer;border:0;background:transparent;padding:14px 5px}
+#inTabs [aria-pressed=true]{color:white;border-bottom:3px solid var(--red);background:linear-gradient(0deg,#ff364c14,transparent)}
+#inTabs #inReceived[aria-pressed=true]{border-color:var(--cy);background:linear-gradient(0deg,#55f3dc14,transparent)}
+#inCustomer .inLead{color:var(--cy);font:700 11px Arial;letter-spacing:2px;margin:6px 0 10px}
+#inCustomer .f{display:flex;gap:9px;flex-direction:row;margin:14px 0}
+#inUser{flex:1;min-width:0}#inStatus{padding:14px 0;color:var(--dim)}
+.inRow{display:flex;align-items:center;gap:12px;padding:14px 0;border-top:1px solid var(--line2)}
+.inRow>b{color:var(--cy);background:#55f3dc14;border-radius:9px;padding:14px 9px;font:700 12px Arial}
+.inRow>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.inRow small{color:var(--dim);display:block;margin-top:4px}
+#t-lib .lqd{border-radius:16px;border-color:#ff536580;background:linear-gradient(135deg,#39162288,#161723)}
+#t-lib .grid2{grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))}
+</style></head>
 <body>
 <header>
  <div class="brand"><i></i><b>FEEL <em>RACING</em></b><span>ADMIN</span></div>
@@ -371,6 +389,16 @@ header{background:#10151e;padding-block:14px}
 
 <!-- ================= library: BIN + XDF of every model (customers download them in the app) ================= -->
 <section id="t-lib" class="hide">
+<div id="inTabs"><button aria-pressed="true">คลังร้าน</button><button id="inReceived" aria-pressed="false">ไฟล์จากลูกค้า</button></div>
+<div id="inCustomer" class="card" hidden>
+ <div class="inLead">PRIVATE INBOX</div>
+ <h2>ไฟล์ที่ลูกค้าส่งให้ร้าน</h2>
+ <div class="dim">ไฟล์ BIN และ XDF จากแชทส่วนตัว เฉพาะร้านกับเจ้าของไฟล์เห็น ระบบจะไม่เผยแพร่เข้าคลังร้านอัตโนมัติ</div>
+ <div class="f"><select id="inUser" aria-label="ลูกค้า"><option value="">เลือกลูกค้าเพื่อดูไฟล์</option></select><button class="b" id="inRefresh">รีเฟรช</button></div>
+ <input id="inQ" placeholder="ค้นหาชื่อไฟล์ในแชทนี้" autocomplete="off">
+ <div id="inStatus" role="status"></div><div id="inList"></div>
+</div>
+<div id="inShop">
  <div class="card"><h2>เพิ่มไฟล์เข้าคลัง</h2>
   <div class="lqd" id="lqDrop"><div class="lqa" aria-hidden="true">⬆</div><b>ลากไฟล์หรือทั้งโฟลเดอร์มาวางที่นี่</b><span>หลายรุ่นพร้อมกันได้ ระบบจับคู่ BIN + XDF ตรวจไฟล์ และกรอกชื่อรุ่นให้เอง</span>
    <div class="lqp"><label class="lqpick r">เลือกไฟล์<input type="file" id="lqFiles" multiple accept=".bin,.xdf,.xml"></label><label class="lqpick">เลือกทั้งโฟลเดอร์<input type="file" id="lqDir" webkitdirectory multiple></label></div></div>
@@ -403,6 +431,7 @@ header{background:#10151e;padding-block:14px}
    <div id="libVers"></div><div class="msg" id="lbMsg"></div>
   </div>
  </div>
+</div>
 </section>
 
 <!-- ================= contact channels ================= -->
@@ -499,6 +528,6 @@ header{background:#10151e;padding-block:14px}
  <div class="msg" id="mMsg"></div>
 </div></div>
 <div id="kmod" class="hide"><div class="card"></div></div>
-<script type="module" src="admin.js?v=63"></script>
+<script type="module" src="admin.js?v=64"></script>
 </body>
 </html>
