@@ -522,19 +522,54 @@ onKey(on => {
  } catch (e) { say('#mMsg', 'บันทึกไม่ได้ (' + ERRC(e) + ')', 'err'); }
 };
 
-// ================================================================ releases: the files are on GitHub (fr-tune/fw-list.json), this says who gets which one
+// The admin test catalog is never read by fr-tune. Only a confirmed release
+// creates an audience in Firestore. Stable filenames still resolve in fr-tune.
 let rels = [], files = [], kind = 'all';
+const testBase = 'https://brightonmaxview-cyber.github.io/fr-admin/';
+async function readUpdates(url, test) {
+ try {
+  const res = await fetch(url + '?x=' + Date.now(), {cache:'no-store'});
+  if (!res.ok) return null;
+  const list = await res.json();
+  if (!Array.isArray(list)) return null;
+  return list.map(f => {
+   if (!f || !/^[\w.\-]+\.frup$/.test(f.file || '') || !f.ver) throw Error('file');
+   if (test && (f.file !== 'fw-' + f.ver + '.frup' || f.chip || !Number.isSafeInteger(f.size) ||
+       f.size < 1248 || !/^[a-f0-9]{64}$/.test(f.sha256))) throw Error('test metadata');
+   return {...f, test};
+  });
+ } catch { return null; }
+}
 async function fileList() {
- try { const r = await fetch('https://brightonmaxview-cyber.github.io/fr-tune/fw-list.json?x=' + Date.now()); files = r.ok ? await r.json() : []; } catch (e) { files = []; }
- if (!Array.isArray(files)) files = [];
- files = files.filter(f => f && /^[\w.\-]+\.frup$/.test(f.file || ''));
- $('#uFile').innerHTML = files.length ? files.map((f, i) => `<option value="${i}">FW ${esc(f.ver)} · ${f.chip ? 'เฉพาะเกจ ' + esc(chipFmt(f.chip)) : 'ทุกเกจ'} · ${esc(f.date)} · ${esc(f.file)}</option>`).join('')
-                                      : '<option value="">ยังไม่มีไฟล์ — ทำที่คอมก่อน (frsec.ps1 pack แล้ว deploy)</option>';
+ const [tests, stable] = await Promise.all([
+  readUpdates(testBase + 'fw-test.json', true),
+  readUpdates('https://brightonmaxview-cyber.github.io/fr-tune/fw-list.json', false)
+ ]);
+ const published = new Set((stable || []).map(f => f.file));
+ files = [...(tests || []).filter(f => !published.has(f.file)), ...(stable || [])];
+ $('#uListMsg').textContent = [!tests && 'โหลดรายการรุ่นทดสอบไม่ได้', !stable && 'โหลดรายการรุ่นปกติไม่ได้'].filter(Boolean).join(' · ');
+ $('#uFile').innerHTML = files.length ? files.map((f, i) => `<option value="${i}">FW ${esc(f.ver)} · ${f.test ? 'รุ่นทดสอบ' : f.chip ? 'เฉพาะเกจ ' + esc(chipFmt(f.chip)) : 'ทุกเกจ'} · ${esc(f.date)} · ${esc(f.file)}</option>`).join('')
+                                      : '<option value="">ยังไม่มีไฟล์</option>';
+ $('#uGo').disabled = !files.length;
  uFileChg();
 }
-function uFileChg() { const f = files[+$('#uFile').value]; if (f && f.chip) setKind('chip'); else pickGauges(); }
+function uFileChg() {
+ const f = files[+$('#uFile').value], test = !!f?.test;
+ $('#uTest').classList.toggle('hide', !test);
+ $('#uTestNote').textContent = test ? f.name : '';
+ // The installed client checks the chip field against the signed header.
+ // A universal test file can target accounts, but cannot be retagged for one chip.
+ $('#uKind [data-k="chip"]').classList.toggle('hide', test);
+ $('#uNews').checked = false;
+ $('#uUsers').replaceChildren();
+ say('#uMsg', '');
+ setKind(test ? 'some' : f?.chip ? 'chip' : 'all');
+}
 $('#uFile').onchange = uFileChg;
 function setKind(k) {
+ if (k === 'chip' && files[+$('#uFile').value]?.test) return;
+ $('#uNews').disabled = k !== 'all';
+ if (k !== 'all') $('#uNews').checked = false;
  kind = k; $('#uKind').querySelectorAll('.kind').forEach(e => e.classList.toggle('on', e.dataset.k === k));
  $('#uSome').classList.toggle('hide', k !== 'some'); $('#uChip').classList.toggle('hide', k !== 'chip'); pickUsers(); pickGauges();
 }
@@ -549,20 +584,40 @@ function pickGauges() {
   : '<option value="">' + (f && f.chip ? 'ยังไม่มีลูกค้าที่ผูกเกจ ' + esc(chipFmt(f.chip)) : 'ยังไม่มีเกจ') + '</option>';
  if (keep && gs.some(g => g.uid + '|' + g.chip === keep)) $('#uGauge').value = keep;
 }
+async function verifyTestFile(f, url) {
+ const res = await fetch(url, {cache:'no-store'});
+ if (!res.ok) throw Error('test package');
+ const bytes = new Uint8Array(await res.arrayBuffer());
+ if (bytes.length !== f.size || String.fromCharCode(...bytes.slice(0,4)) !== 'FRUP' || bytes[4] !== 1 ||
+     new TextDecoder().decode(bytes.slice(32,48)).split('\0')[0] !== f.ver || bytes.slice(84,90).some(Boolean) ||
+     toHex(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).toLowerCase() !== f.sha256) throw Error('test file mismatch');
+}
 $('#uGo').onclick = async () => {
+ if ($('#uGo').disabled || auth.currentUser?.uid !== ADMIN_UID) return;
  const f = files[+$('#uFile').value]; if (!f) { say('#uMsg', 'เลือกไฟล์ก่อน', 'err'); return; }
  let audience = ['all'], chip = '', who = 'ทุกคน';
  if (kind === 'some') { audience = [...$('#uUsers').querySelectorAll('input:checked')].map(i => i.value); if (!audience.length) { say('#uMsg', 'ติ๊กเลือกลูกค้าอย่างน้อย 1 คน', 'err'); return; } who = audience.length + ' คน'; }
  if (kind === 'chip') { const v = $('#uGauge').value; if (!v) { say('#uMsg', 'เลือกเกจ', 'err'); return; } const p = v.split('|'); audience = [p[0]]; chip = p[1]; who = 'เกจ ' + chipFmt(chip); }
  if (f.chip && kind !== 'chip') { say('#uMsg', 'ไฟล์นี้ทำไว้สำหรับเกจเครื่องเดียว — เลือก "เกจเครื่องเดียว"', 'err'); return; }
  if (f.chip && f.chip !== chip) { say('#uMsg', 'ไฟล์นี้ทำไว้สำหรับเกจอีกเครื่อง', 'err'); return; }
- if (!confirm('ปล่อย FW ' + f.ver + ' ให้ ' + who + ' ?')) return;
- const notes = $('#uNotes').value.trim().slice(0, 500);
- try { await addDoc(collection(db, 'releases'), {ver: f.ver, file: f.file, size: f.size || 0, notes, kind, audience, chip, createdAt: serverTimestamp(), active: true});
-  if (kind === 'all' && $('#uNews').checked)
+ const target = kind, announce = target === 'all' && $('#uNews').checked;
+ if (f.test && target === 'chip') return;
+ if (!confirm('ปล่อย FW ' + f.ver + (f.test ? ' รุ่นทดสอบ' : '') + ' ให้ ' + who + ' ?')) return;
+ const notes = ($('#uNotes').value.trim() || (f.test ? f.name : '')).slice(0, 500);
+ const file = f.test ? testBase + f.file : f.file;
+ $('#uGo').disabled = $('#uFile').disabled = true;
+ try {
+  if (f.test) {
+   say('#uMsg', 'กำลังตรวจไฟล์รุ่นทดสอบ…');
+   try { await verifyTestFile(f, file); }
+   catch { say('#uMsg', 'ตรวจไฟล์รุ่นทดสอบไม่ผ่าน ยังไม่ได้ปล่อยอัปเดต', 'err'); return; }
+  }
+  await addDoc(collection(db, 'releases'), {ver: f.ver, file, size: f.size || 0, notes, kind: target, audience, chip, createdAt: serverTimestamp(), active: true});
+  if (announce)
    await addDoc(collection(db, 'news'), {title: 'อัปเดตเกจ FW ' + f.ver + ' มาแล้ว', body: (notes ? notes + '\n' : '') + 'อัปเดตได้ที่ แอป › ตั้งค่า › อัปเดตเกจ (ผ่าน Wi-Fi ของเกจ หรือสาย USB)', kind: 0, link: '', pinned: false, active: true, createdAt: serverTimestamp(), updatedAt: serverTimestamp()});
   say('#uMsg', 'ปล่อยแล้ว ✓ ลูกค้าเห็นในแอป › ตั้งค่า › อัปเดตเกจ', 'ok'); $('#uNotes').value = ''; $('#uNews').checked = false;
  } catch (e) { say('#uMsg', 'ไม่สำเร็จ (' + ERRC(e) + ')', 'err'); }
+ finally { $('#uGo').disabled = $('#uFile').disabled = false; }
 };
 function relDraw() {
  const list = rels.slice().sort((a, b) => ms(b.createdAt) - ms(a.createdAt));

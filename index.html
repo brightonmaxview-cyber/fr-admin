@@ -371,7 +371,13 @@ header{background:#10151e;padding-block:14px}
 <!-- ================= updates ================= -->
 <section id="t-up" class="hide">
  <div class="card"><h2>ปล่อยอัปเดตใหม่</h2>
-  <div class="f"><label>1. ไฟล์อัปเดต <span class="dim" style="font-weight:400">(ทำที่คอม: build → tools\frsec.ps1 pack → deploy)</span></label><select id="uFile"><option>กำลังโหลดรายการไฟล์...</option></select></div>
+  <div class="f"><label for="uFile">1. ไฟล์อัปเดต</label><select id="uFile"><option>กำลังโหลดรายการไฟล์...</option></select>
+   <div id="uTest" class="hide" style="margin-top:10px;padding:12px;border-radius:10px;background:#131c25;border:1px solid #254544">
+    <strong style="color:#57f6df">รุ่นทดสอบ</strong>
+    <div id="uTestNote"></div>
+    <div class="dim">เลือกบัญชีผู้ทดสอบแล้วกดปล่อยอัปเดต ไฟล์นี้ใช้ได้กับทุกเกจในบัญชีที่เลือก</div>
+   </div><div id="uListMsg" class="warn" role="status"></div>
+  </div>
   <div class="f"><label>2. ส่งให้ใคร</label>
    <div class="kinds" id="uKind">
     <div class="kind on" data-k="all"><b>🌐 ทุกคน</b><span>เวอร์ชันใหม่สำหรับทุกเกจ</span></div>
@@ -528,6 +534,6 @@ header{background:#10151e;padding-block:14px}
  <div class="msg" id="mMsg"></div>
 </div></div>
 <div id="kmod" class="hide"><div class="card"></div></div>
-<script type="module" src="admin.js?v=64"></script>
+<script type="module" src="admin.js?v=65"></script>
 </body>
 </html>
