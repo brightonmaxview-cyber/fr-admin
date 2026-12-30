@@ -556,7 +556,7 @@ async function fileList() {
 function uFileChg() {
  const f = files[+$('#uFile').value], test = !!f?.test;
  $('#uTest').classList.toggle('hide', !test);
- $('#uTestNote').textContent = test ? f.name : '';
+ $('#uTestNote').textContent = test ? (f.name || 'รุ่นทดสอบ FW ' + f.ver) : '';
  // The installed client checks the chip field against the signed header.
  // A universal test file can target accounts, but cannot be retagged for one chip.
  $('#uKind [data-k="chip"]').classList.toggle('hide', test);
@@ -603,7 +603,7 @@ $('#uGo').onclick = async () => {
  const target = kind, announce = target === 'all' && $('#uNews').checked;
  if (f.test && target === 'chip') return;
  if (!confirm('ปล่อย FW ' + f.ver + (f.test ? ' รุ่นทดสอบ' : '') + ' ให้ ' + who + ' ?')) return;
- const notes = ($('#uNotes').value.trim() || (f.test ? f.name : '')).slice(0, 500);
+ const notes = ($('#uNotes').value.trim() || (f.test ? f.name || '' : '')).slice(0, 500);
  const file = f.test ? testBase + f.file : f.file;
  $('#uGo').disabled = $('#uFile').disabled = true;
  try {
@@ -612,7 +612,18 @@ $('#uGo').onclick = async () => {
    try { await verifyTestFile(f, file); }
    catch { say('#uMsg', 'ตรวจไฟล์รุ่นทดสอบไม่ผ่าน ยังไม่ได้ปล่อยอัปเดต', 'err'); return; }
   }
-  await addDoc(collection(db, 'releases'), {ver: f.ver, file, size: f.size || 0, notes, kind: target, audience, chip, createdAt: serverTimestamp(), active: true});
+  let sha256 = f.sha256;
+  if (!sha256 && !f.test) {
+   // Older published packages predate digests in fw-list.json.
+   const res = await fetch('https://brightonmaxview-cyber.github.io/fr-tune/' + f.file, {cache:'no-store'});
+   if (!res.ok) throw Error('package');
+   const bytes = new Uint8Array(await res.arrayBuffer());
+   if (bytes.length !== f.size || String.fromCharCode(...bytes.slice(0,4)) !== 'FRUP' ||
+       bytes[4] !== 1 || new TextDecoder().decode(bytes.slice(32,48)).split('\0')[0] !== f.ver) throw Error('package');
+   sha256 = toHex(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).toLowerCase();
+  }
+  if (!/^[0-9a-f]{64}$/i.test(sha256 || '')) throw Error('digest');
+  await addDoc(collection(db, 'releases'), {ver: f.ver, file, size: f.size || 0, sha256, notes, kind: target, audience, chip, createdAt: serverTimestamp(), active: true});
   if (announce)
    await addDoc(collection(db, 'news'), {title: 'อัปเดตเกจ FW ' + f.ver + ' มาแล้ว', body: (notes ? notes + '\n' : '') + 'อัปเดตได้ที่ แอป › ตั้งค่า › อัปเดตเกจ (ผ่าน Wi-Fi ของเกจ หรือสาย USB)', kind: 0, link: '', pinned: false, active: true, createdAt: serverTimestamp(), updatedAt: serverTimestamp()});
   say('#uMsg', 'ปล่อยแล้ว ✓ ลูกค้าเห็นในแอป › ตั้งค่า › อัปเดตเกจ', 'ok'); $('#uNotes').value = ''; $('#uNews').checked = false;
