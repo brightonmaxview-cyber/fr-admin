@@ -697,6 +697,18 @@ const libKb = n => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1,
 const libTouch = () => setDoc(doc(db, 'settings', 'libIndex'), {at: serverTimestamp()});
 const libTile = (m, id) => { const s = String(m || id), n = (s.match(/\d{2,4}(?!\d)/g) || []).find(x => !/^20\d\d$/.test(x)); return esc(n || s.replace(/^honda\s+/i, '').slice(0, 3).toUpperCase()); };
 
+// ---- three types of file per model, each a BIN + XDF pair. version.kind; model.kinds = the types it has (older versions: none = std)
+const KINDS = [['std', 'ไฟล์เดิม', 'ไฟล์ธรรมดาจากโรงงาน'], ['m3', 'ไฟล์ระบบ 3 โหมด', 'ใส่ระบบ 3 โหมดแล้ว'], ['sa', 'ไฟล์จูน Standalone', 'อัดก่อน 1 ครั้งแล้วจูนสดได้']];
+const kindOf = k => KINDS.some(x => x[0] === k) ? k : 'std', kindName = k => KINDS.find(x => x[0] === kindOf(k))[1];
+// the three types of one model must not overwrite each other on the phone: CLICK160, CLCK160M, CLCK160S (8 characters at most)
+function kindFile(mid, kind) {
+ if (kindOf(kind) === 'std') return mid; let s = mid;
+ if (s.length > 7) { const i = s.slice(1).search(/[AEIOU](?![\s\S]*[AEIOU])/); s = i >= 0 ? s.slice(0, i + 1) + s.slice(i + 2) : s.slice(0, 7); }
+ return s.slice(0, 7) + (kind === 'm3' ? 'M' : 'S');
+}
+const kindGuess = p => /stand\s*-?_?alone|live[\s_-]*tune|สแตนอโลน/i.test(p) ? 'sa' : /3\s*[-_]?\s*(mode|โหมด|map)|(mode|โหมด)\s*3|สามโหมด/i.test(p) ? 'm3' : /(^|[^a-z])(ori|original|stock|std|standard)([^a-z]|$)|ไฟล์เดิม|เดิม/i.test(p) ? 'std' : '';
+const libKindsOf = vers => [...new Set(vers.map(v => kindOf(v.kind)))];
+
 // ---- model templates: name found in the file / folder name -> model, short file name, years (all can be edited)
 const LIB_TPL = [
  ['CLICK160', 'Honda Click 160', '2022-ปัจจุบัน'], ['VARIO160', 'Honda Vario 160', '2022-ปัจจุบัน'], ['CLICK150', 'Honda Click 150i', '2018-2021'], ['CLICK125', 'Honda Click 125i', ''],
@@ -730,6 +742,7 @@ function libNewId(s) {
 
 // ---- files in (picked, dropped, a whole folder): checked, paired, named
 async function lqAdd(files) {   // [{f: File, path}]
+ const forKind = lqForKind; lqForKind = '';
  if (lqBusy) return;
  const bins = files.filter(x => /\.bin$/i.test(x.f.name)), xdfs = files.filter(x => /\.(xdf|xml)$/i.test(x.f.name));
  if (!bins.length && !xdfs.length) return say('#lqMsg', 'ไม่พบไฟล์ .bin หรือ .xdf', 'err');
@@ -747,13 +760,13 @@ async function lqAdd(files) {   // [{f: File, path}]
   const inDir = xdfs.filter(x => x.dir === b.dir);
   const xdf = xdfs.find(x => x.key === b.key) || xdfs.find(x => x.dir === b.dir && pairOk(b, x)) || (inDir.length === 1 && (b.dir || bins.length === 1) ? inDir[0] : null) || xdfs.find(x => pairOk(b, x)) || null;
   if (selLib && lqFor === selLib) { const m = libs.find(x => x.id === selLib); if (m) Object.assign(g, {mid: m.id, model: m.model || m.id, year: m.year || '', ecu: m.ecu || ''}); }
-  lq.push({n: ++lqN, bin: b, xdf, info, ...g, label: lqLabel(b.f.name), st: ''});
+  lq.push({n: ++lqN, bin: b, xdf, info, ...g, kind: forKind || kindGuess(b.path), label: lqLabel(b.f.name), st: ''});
  }
  lqFor = ''; lqDraw(); say('#lqMsg', ''); lqDup();
 }
-let lqFor = '';
+let lqFor = '', lqForKind = '';
 const pairOk = (b, x) => b.key.length > 3 && x.key.length > 3 && (b.key.includes(x.key) || x.key.includes(b.key));
-const lqLabel = n => { const s = n.replace(/\.[^.]*$/, ''), m = s.match(/stage\s*\d|st\d|v\d+(\.\d+)?|ori(ginal)?|stock|tune[\w-]*/i); return m ? (/^(ori|stock)/i.test(m[0]) ? 'ต้นฉบับ' : m[0]) : 'ต้นฉบับ'; };
+const lqLabel = n => { const s = n.replace(/\.[^.]*$/, ''), m = s.match(/stage\s*\d|st\d|v\d+(\.\d+)?|ori(ginal)?|stock|tune[\w-]*/i); return m ? (/^(ori|stock)/i.test(m[0]) ? 'ต้นฉบับ' : m[0]) : 'V1'; };
 // the same file already in the library? (only models that exist are asked)
 async function lqDup() {
  for (const mid of new Set(lq.filter(q => !q.st && libs.some(m => m.id === q.mid)).map(q => q.mid))) {
@@ -767,6 +780,7 @@ function lqErr(q) {
  if (q.xdf && q.xdf.info.err) return 'XDF ' + q.xdf.info.err;
  if (!FF.okName(q.mid)) return 'ชื่อไฟล์ในเกจต้องเป็น A-Z 0-9 ไม่เกิน 8 ตัว';
  if (!String(q.model).trim()) return 'ใส่ชื่อรุ่น';
+ if (!q.kind) return 'เลือกประเภทไฟล์ก่อน';
  return '';
 }
 function lqDraw() {
@@ -778,6 +792,7 @@ function lqDraw() {
    <div class="lqh"><b>${esc(q.bin.f.name)}</b>${q.st === 'ok' ? '' : `<button class="b s o" data-qx title="เอาออกจากรายการ"${dis}>✕</button>`}</div>
    <div>${q.info.err ? chip('r', '✕ ' + esc(q.info.err)) : q.info.sh ? chip('g', '✓ Shindengen') : chip('y', '⚠ ไม่ใช่ Shindengen เกจอัดไม่ได้')}${q.info.id ? chip('', 'รหัสกล่อง ' + esc(q.info.id)) : q.info.err ? '' : chip('y', 'ไม่พบรหัสกล่อง จับคู่กับรถอัตโนมัติไม่ได้')}${q.info.cks === false ? chip('y', 'checksum ไม่ตรง เกจแก้ให้ตอนอัด') : ''}
    ${q.xdf ? q.xdf.info.err ? chip('r', '✕ XDF ' + esc(q.xdf.info.err)) : chip('g', '✓ XDF ' + q.xdf.info.n + ' รายการ · ' + esc(q.xdf.f.name)) : chip('y', 'ไม่มี XDF')}${q.st === 'ok' ? '' : old ? chip('c', 'เพิ่มเป็นเวอร์ชันใหม่ของรุ่นเดิม') : chip('c', 'รุ่นใหม่')}${q.dup ? chip('y', '⚠ ไฟล์นี้มีในคลังแล้ว') : ''}</div>
+   <div class="lqk" role="group" aria-label="ประเภทไฟล์">${KINDS.map(k => `<button type="button" class="k-${k[0]}${q.kind === k[0] ? ' on' : ''}" data-qk="${k[0]}" aria-pressed="${q.kind === k[0]}"${dis}><b>${k[1]}</b><span>${k[2]}</span></button>`).join('')}</div>
    <div class="lqf"><label>ชื่อรุ่น<input data-k="model" list="libTpl" maxlength="60" value="${esc(q.model)}"${dis || (old ? ' disabled' : '')}></label><label>ปี<input data-k="year" maxlength="20" value="${esc(q.year)}"${dis || (old ? ' disabled' : '')}></label><label>รหัส ECU<input data-k="ecu" maxlength="40" value="${esc(q.ecu)}"${dis || (old ? ' disabled' : '')}></label><label>ชื่อไฟล์ในเกจ<input data-k="mid" maxlength="8" style="text-transform:uppercase" value="${esc(q.mid)}"${dis}></label><label>ชื่อเวอร์ชัน<input data-k="label" maxlength="60" value="${esc(q.label)}"${dis}></label></div>
    <div class="lqb"><i style="width:${q.pc || 0}%"></i></div><div class="lqe ${q.st === 'ok' ? 'ok' : 'err'}">${q.st === 'ok' ? 'เข้าคลังแล้ว ✓' : esc(q.msg || e)}</div></div></div>`;
  }).join('');
@@ -791,7 +806,8 @@ $('#lqList').addEventListener('change', e => {
  if (k === 'model') { const t = LIB_TPL.find(x => x[1] === q.model); if (t) { if (!q.year) q.year = t[2]; if (!libs.some(m => m.id === q.mid)) q.mid = libNewId(t[0]); } }
  lqDraw();
 });
-$('#lqList').addEventListener('click', e => { if (!e.target.closest('[data-qx]') || lqBusy) return; const n = +e.target.closest('[data-q]').dataset.q; lq = lq.filter(q => q.n !== n); lqDraw(); });
+$('#lqList').addEventListener('click', e => { const k = e.target.closest('[data-qk]'); if (k && !lqBusy) { const q = lq.find(x => x.n === +k.closest('[data-q]').dataset.q); if (q) { q.kind = k.dataset.qk; lqDraw(); } return; }
+ if (!e.target.closest('[data-qx]') || lqBusy) return; const n = +e.target.closest('[data-q]').dataset.q; lq = lq.filter(q => q.n !== n); lqDraw(); });
 $('#libTpl').innerHTML = LIB_TPL.map(t => `<option value="${esc(t[1])}">`).join('');
 const fromInput = e => { const a = [...e.target.files].map(f => ({f, path: f.webkitRelativePath || f.name})); e.target.value = ''; if (a.length) lqAdd(a); };
 $('#lqFiles').onchange = fromInput; $('#lqDir').onchange = fromInput;
@@ -814,10 +830,10 @@ $('#lqClr').onclick = () => { if (!lqBusy) { lq = []; lqDraw(); say('#lqMsg', ''
 
 // one row -> the library. Nothing shows to customers until the version document is written (the last step)
 async function lqSend(q, aud, uids, note) {
- const vid = 'v' + Date.now().toString(36) + q.n.toString(36), mid = q.mid;
- const ver = {label: (q.label || 'เวอร์ชันใหม่').slice(0, 60), note, audience: aud, uids, at: serverTimestamp(), bin: null, xdf: null};
- const jobs = [['bin', q.bin.u8, mid + '.BIN', {id: q.info.id || '', crc: q.info.crc}]];
- if (q.xdf) jobs.push(['xdf', q.xdf.u8, mid + '.XDF', {crc: FF.crc32(q.xdf.u8)}]);
+ const vid = 'v' + Date.now().toString(36) + q.n.toString(36), mid = q.mid, file = kindFile(mid, q.kind);
+ const ver = {kind: q.kind, label: (q.label || 'เวอร์ชันใหม่').slice(0, 60), note, audience: aud, uids, at: serverTimestamp(), bin: null, xdf: null};
+ const jobs = [['bin', q.bin.u8, file + '.BIN', {id: q.info.id || '', crc: q.info.crc}]];
+ if (q.xdf) jobs.push(['xdf', q.xdf.u8, file + '.XDF', {crc: FF.crc32(q.xdf.u8)}]);
  try {
   const z = []; for (const [k, raw, name, x] of jobs) { const gz = await FF.gzip(raw); z.push([k, FF.cut(gz), {name, size: raw.length, gz: gz.length, ...x}]); }
   const total = z.reduce((n, [, p]) => n + p.length, 0); let done = 0;
@@ -830,8 +846,10 @@ async function lqSend(q, aud, uids, note) {
    ver[k] = {...meta, parts: parts.length};
   }
   const m = libs.find(x => x.id === mid), head = m ? {} : {model: q.model.slice(0, 60), year: q.year.slice(0, 20), ecu: q.ecu.slice(0, 40), note: ''};
+  // a model from before the types: what it already has counts as ไฟล์เดิม
+  const kindsNow = m && !Array.isArray(m.kinds) ? libKindsOf((await getDocs(collection(db, 'library', mid, 'versions'))).docs.map(d => d.data())) : [];
   const b = writeBatch(db);
-  b.set(doc(db, 'library', mid), {...head, ...(q.info.id ? {ids: arrayUnion(q.info.id)} : {}), at: serverTimestamp()}, {merge: true});
+  b.set(doc(db, 'library', mid), {...head, ...(q.info.id ? {ids: arrayUnion(q.info.id)} : {}), kinds: arrayUnion(...kindsNow, q.kind), at: serverTimestamp()}, {merge: true});
   b.set(doc(db, 'library', mid, 'versions', vid), ver);
   b.set(doc(db, 'settings', 'libIndex'), {at: serverTimestamp()});
   await b.commit(); lqBar(q, 100);
@@ -859,12 +877,12 @@ $('#lqGo').onclick = async () => {
 async function libTell(ok, aud, uids, note) {
  const names = [...new Set(ok.map(q => q.model))], mids = [...new Set(ok.map(q => q.mid))];
  if (aud === 'all') {
-  await addDoc(collection(db, 'news'), {title: ('ไฟล์ใหม่ในคลัง: ' + (names.length === 1 ? names[0] + (ok.length === 1 ? ' (' + ok[0].label + ')' : '') : names.length + ' รุ่น')).slice(0, 80),
+  await addDoc(collection(db, 'news'), {title: ('ไฟล์ใหม่ในคลัง: ' + (names.length === 1 ? names[0] + (ok.length === 1 ? ' · ' + kindName(ok[0].kind) : '') : names.length + ' รุ่น')).slice(0, 80),
    body: ((note ? note + '\n' : '') + (names.length > 1 ? names.slice(0, 12).join(' · ') + (names.length > 12 ? ' และอีก ' + (names.length - 12) + ' รุ่น' : '') : 'เปิดดูและเก็บเข้าแอปได้ที่ ชุมชน › คลังไฟล์')).slice(0, 1000),
    kind: 0, link: '', lib: mids.length === 1 ? mids[0] : 'all', pinned: false, active: true, createdAt: serverTimestamp(), updatedAt: serverTimestamp()});
   return;
  }
- const t = 'ร้านส่งไฟล์ให้คุณแล้ว: ' + ok.map(q => q.model + ' (' + q.label + ')').slice(0, 10).join(', ') + (note ? '\n' + note : '') + '\nเปิดได้ที่ ชุมชน › คลังไฟล์';
+ const t = 'ร้านส่งไฟล์ให้คุณแล้ว: ' + ok.map(q => q.model + ' · ' + kindName(q.kind) + ' (' + q.label + ')').slice(0, 10).join(', ') + (note ? '\n' + note : '') + '\nเปิดได้ที่ ชุมชน › คลังไฟล์';
  for (const uid of uids) { const b = writeBatch(db);
   b.set(doc(db, 'chats', uid), {email: emailOf(uid), lastText: t.slice(0, 120), lastAt: serverTimestamp(), lastFrom: 'admin', adminReadAt: serverTimestamp()}, {merge: true});
   b.set(doc(collection(db, 'chats', uid, 'messages')), {from: 'admin', text: t.slice(0, 2000), at: serverTimestamp()}); await b.commit(); }
@@ -875,14 +893,14 @@ function libDraw() {
  $('#libN').textContent = libs.length + ' รุ่น'; const q = $('#libQ').value.trim().toLowerCase();
  const l = [...libs].filter(m => !q || [m.id, m.model, m.year, m.ecu].join(' ').toLowerCase().includes(q)).sort((a, b) => String(a.model || a.id).localeCompare(String(b.model || b.id), 'th', {numeric: true}));
  $('#libList').innerHTML = l.length ? l.map(m =>
-   `<div class="gmi${m.id === selLib ? ' on' : ''}" data-lib="${esc(m.id)}" style="cursor:pointer"><div class="lqt s">${libTile(m.model, m.id)}</div><div class="w"><b>${esc(m.model || m.id)}</b><span>${esc([m.id, m.year, m.ecu].filter(Boolean).join(' · '))}</span></div></div>`).join('')
+   `<div class="gmi${m.id === selLib ? ' on' : ''}" data-lib="${esc(m.id)}" style="cursor:pointer"><div class="lqt s">${libTile(m.model, m.id)}</div><div class="w"><b>${esc(m.model || m.id)}</b><span>${esc([m.id, m.year, m.ecu].filter(Boolean).join(' · '))}</span><span>${KINDS.filter(k => (m.kinds || []).includes(k[0])).map(k => `<i class="lkt k-${k[0]}">${k[1]}</i>`).join('')}</span></div></div>`).join('')
    : '<div class="empty">' + (libs.length ? 'ไม่พบรุ่นที่ค้นหา' : 'ยังไม่มีรุ่นในคลัง — ลากไฟล์มาวางด้านบนได้เลย') + '</div>';
  libHead(); if (lq.length && !lqBusy && !$('#lqList').contains(document.activeElement)) lqDraw();
 }
 $('#libQ').oninput = libDraw;
 function libHead() {
  const m = libs.find(x => x.id === selLib);
- $('#libHead').innerHTML = m ? `<div class="chd"><div class="lqt s">${libTile(m.model, m.id)}</div><div class="w"><b>${esc(m.model || m.id)}</b><br><span class="dim">${esc([m.id, m.year, m.ecu && 'ECU ' + m.ecu, (m.ids || []).length && 'รหัสกล่อง ' + m.ids.join(', '), m.note].filter(Boolean).join(' · '))}</span></div></div><div class="act" style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0"><label class="lqpick s">＋ เพิ่มเวอร์ชันใหม่<input type="file" multiple id="lmAdd" accept=".bin,.xdf,.xml"></label><button class="b s" id="lmEdit">แก้ไขข้อมูลรุ่น</button><button class="b s o" id="lmDel">ลบรุ่นนี้</button></div>`
+ $('#libHead').innerHTML = m ? `<div class="chd"><div class="lqt s">${libTile(m.model, m.id)}</div><div class="w"><b>${esc(m.model || m.id)}</b><br><span class="dim">${esc([m.id, m.year, m.ecu && 'ECU ' + m.ecu, (m.ids || []).length && 'รหัสกล่อง ' + m.ids.join(', '), m.note].filter(Boolean).join(' · '))}</span></div></div><div class="act" style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0"><button class="b s" id="lmEdit">แก้ไขข้อมูลรุ่น</button><button class="b s o" id="lmDel">ลบรุ่นนี้</button></div>`
    : '<div class="empty">เลือกรุ่นทางซ้ายเพื่อดูไฟล์และยอดดาวน์โหลด</div>';
  if (!m) $('#lmForm').classList.add('hide');
 }
@@ -892,9 +910,10 @@ function libPick(id) {
 }
 function libVerDraw() {
  $('#libVN').textContent = selLib ? libVers.length + ' เวอร์ชัน' : '';
- $('#libVers').innerHTML = libVers.length ? libVers.map(v => `<div class="gmi" style="flex-wrap:wrap"><div class="w"><b>${esc(v.label || '-')}</b><span>${[v.bin ? 'BIN ' + libKb(v.bin.size) : '', v.xdf ? 'XDF ' + libKb(v.xdf.size) : '', ago(v.at)].filter(Boolean).join(' · ')}</span><span>${v.audience === 'all' ? 'ลูกค้าทุกคนที่อนุมัติ' : 'เฉพาะ ' + (v.uids || []).length + ' คน: ' + esc((v.uids || []).slice(0, 4).map(nameOf).join(', '))}</span>${v.note ? '<span>' + esc(v.note) + '</span>' : ''}</div>
-  <button class="b s" data-lvdl="${esc(v.id)}">⬇ ${v.dl === undefined ? '...' : v.dl < 0 ? 'ยอดโหลด -' : 'โหลดแล้ว ' + v.dl + ' คน'}</button><button class="b s o" data-lvdel="${esc(v.id)}">ลบ</button>${v.who ? `<div class="lvw">${v.who}</div>` : ''}</div>`).join('')
-   : selLib ? '<div class="empty">ยังไม่มีเวอร์ชัน</div>' : '';
+ const row = v => `<div class="gmi" style="flex-wrap:wrap"><div class="w"><b>${esc(v.label || '-')}</b><span>${[v.bin ? esc(v.bin.name) + ' ' + libKb(v.bin.size) : '', v.xdf ? esc(v.xdf.name) + ' ' + libKb(v.xdf.size) : 'ไม่มี XDF', ago(v.at)].filter(Boolean).join(' · ')}</span><span>${v.audience === 'all' ? 'ลูกค้าทุกคนที่อนุมัติ' : 'เฉพาะ ' + (v.uids || []).length + ' คน: ' + esc((v.uids || []).slice(0, 4).map(nameOf).join(', '))}</span>${v.note ? '<span>' + esc(v.note) + '</span>' : ''}</div>
+  <select data-lvkind="${esc(v.id)}" aria-label="ย้ายประเภทไฟล์">${KINDS.map(k => `<option value="${k[0]}"${kindOf(v.kind) === k[0] ? ' selected' : ''}>${k[1]}</option>`).join('')}</select><button class="b s" data-lvdl="${esc(v.id)}">⬇ ${v.dl === undefined ? '...' : v.dl < 0 ? 'ยอดโหลด -' : 'โหลดแล้ว ' + v.dl + ' คน'}</button><button class="b s o" data-lvdel="${esc(v.id)}">ลบ</button>${v.who ? `<div class="lvw">${v.who}</div>` : ''}</div>`;
+ $('#libVers').innerHTML = selLib ? KINDS.map(k => { const a = libVers.filter(v => kindOf(v.kind) === k[0]);
+  return `<div class="lks k-${k[0]}"><h3><span>${k[1]}<small>${k[2]}</small></span><label class="lqpick s">＋ เพิ่ม BIN + XDF<input type="file" multiple data-lmadd="${k[0]}" accept=".bin,.xdf,.xml"></label></h3>${a.map(row).join('') || '<div class="empty">ยังไม่มีไฟล์ประเภทนี้</div>'}</div>`; }).join('') : '';
 }
 async function libVersLoad() {
  const mid = selLib; if (!mid) return;
@@ -915,7 +934,15 @@ $('#libHead').onclick = e => {
  if (e.target.closest('#lmEdit')) { $('#lmForm').classList.toggle('hide'); $('#lmName').value = m.model || ''; $('#lmYear').value = m.year || ''; $('#lmEcu').value = m.ecu || ''; $('#lmNote').value = m.note || ''; say('#lmMsg', ''); }
  if (e.target.closest('#lmDel')) libDelModel(selLib);
 };
-$('#libHead').addEventListener('change', e => { if (e.target.id !== 'lmAdd') return; lqFor = selLib; fromInput(e); scrollTo({top: 0, behavior: 'smooth'}); });
+$('#libVers').addEventListener('change', async e => {
+ // move a version to another type: its files get the name of that type too
+ const s = e.target.closest('[data-lvkind]'), mid = selLib;
+ if (s) { const v = libVers.find(x => x.id === s.dataset.lvkind); if (!v) return; const kind = s.value, f = kindFile(mid, kind);
+  try { const b = writeBatch(db), d = {kind}; if (v.bin) d.bin = {...v.bin, name: f + '.BIN'}; if (v.xdf) d.xdf = {...v.xdf, name: f + '.XDF'};
+   b.update(doc(db, 'library', mid, 'versions', v.id), d); b.set(doc(db, 'library', mid), {kinds: libKindsOf(libVers.map(x => x === v ? {kind} : x)), at: serverTimestamp()}, {merge: true}); b.set(doc(db, 'settings', 'libIndex'), {at: serverTimestamp()});
+   await b.commit(); say('#lbMsg', 'ย้ายไปเป็น ' + kindName(kind) + ' แล้ว ✓', 'ok'); } catch (x) { say('#lbMsg', 'ย้ายไม่สำเร็จ (' + ERRC(x) + ')', 'err'); }
+  if (mid === selLib) libVersLoad(); return; }
+ if (!e.target.dataset.lmadd) return; lqFor = selLib; lqForKind = e.target.dataset.lmadd; fromInput(e); scrollTo({top: 0, behavior: 'smooth'}); });
 $('#lmGo').onclick = async () => {
  const name = $('#lmName').value.trim(); if (!selLib) return; if (!name) return say('#lmMsg', 'ใส่ชื่อรุ่น', 'err');
  const btn = $('#lmGo'); btn.disabled = true;
@@ -948,7 +975,7 @@ $('#libVers').onclick = async e => {
  if (!b || !confirm('ลบเวอร์ชันนี้ออกจากคลัง?')) return;
  try {
   await libDelVer(mid, b.dataset.lvdel); const left = libVers.filter(v => v.id !== b.dataset.lvdel);
-  await setDoc(doc(db, 'library', mid), {ids: [...new Set(left.map(v => v.bin && v.bin.id).filter(Boolean))], at: serverTimestamp()}, {merge: true}); await libTouch();
+  await setDoc(doc(db, 'library', mid), {ids: [...new Set(left.map(v => v.bin && v.bin.id).filter(Boolean))], kinds: libKindsOf(left), at: serverTimestamp()}, {merge: true}); await libTouch();
   await libVersLoad(); say('#lbMsg', 'ลบเวอร์ชันแล้ว', 'ok'); }
  catch (x) { say('#lbMsg', 'ลบไม่สำเร็จ (' + ERRC(x) + ')', 'err'); }
 };
